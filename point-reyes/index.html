@@ -143,7 +143,6 @@ footer p{margin:0 0 10px}
 
 <section style="padding-top:0"><div class="wrap">
  <h2>The day</h2>
- <div class="row" style="margin-bottom:6px"><span style="font-size:15px;color:var(--mute)">Leave SF</span><div class="seg" id="dep" role="group" aria-label="Departure time"></div></div>
  <p class="cap" id="sum" style="margin:0 0 8px"></p>
  <div id="stops"></div>
 </div></section>
@@ -162,7 +161,7 @@ footer p{margin:0 0 10px}
 <footer><div class="wrap">
  <p><b>How it works.</b> GPS comes from satellites, not the cell network, so tracking keeps going with no service. Keep this page open and the screen on; phones pause web pages that are in the background, so a stop may not announce itself until you reopen the page.</p>
  <p>Drive times and distances are estimates. Hours, fees and closures were current when the trip plan was written; check nps.gov/pore or call 415-464-5100 before you go. Distances shown to the next stop are straight-line. The saved map covers the peninsula down to street level; outside it, map tiles need a connection.</p>
- <p>Map data © OpenStreetMap contributors. Version 4.</p>
+ <p>Map data © OpenStreetMap contributors. Version 5.</p>
  <p><button class="btn ghost sm" id="reset" type="button">Reset tour progress</button></p>
 </div></footer>
 </main>
@@ -268,7 +267,7 @@ function plan(){
  if(P.hd){times.hd=leave+30;stays.hd=20;tony=times.hd+20+35}else tony=leave+60;
  times.tony=tony;return{times,stays,hd:P.hd,tony,note:P.note};
 }
-const planned=s=>plan().times[s.id]!=null;
+const planned=s=>s.id!=='hd';
 function current(){
  if(atId){const s=STOPS.find(x=>x.id===atId);if(s&&!S.done[s.id])return s}
  return STOPS.find(s=>!S.done[s.id]&&(planned(s)||S.arr[s.id]))||null;
@@ -287,7 +286,7 @@ function initMap(){
  L.polygon(LAND.map(r=>r.map(c=>[c[1],c[0]])),{pane:'sketch',color:'#b9ad8e',weight:1,fillColor:'#f3ecd9',fillOpacity:1,interactive:false}).addTo(map);
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:14,maxZoom:17,attribution:'© OpenStreetMap contributors'}).addTo(map);
  trailL=L.polyline([],{color:'#d2502f',weight:5,opacity:.8,interactive:false}).addTo(map);
- for(const s of STOPS){stM[s.id]=L.marker([s.lat,s.lon],{icon:stIcon(s,null)}).addTo(map).bindPopup(()=>{const t=plan().times[s.id];return `<b>${esc(s.name)}</b><br>${s.id==='tony'?'3:00 PM reservation':t!=null?'Planned '+fmt(t):'Bonus stop'}<br><button class="btn sm" style="margin-top:8px" onclick="__say('${s.id}')">Hear about it</button>`})}
+ for(const s of STOPS){stM[s.id]=L.marker([s.lat,s.lon],{icon:stIcon(s,null)}).addTo(map).bindPopup(()=>{const p=project(),t=p&&p.etas[s.id];return `<b>${esc(s.name)}</b><br>${s.id==='tony'?'3:00 PM reservation':S.done[s.id]?'Done or skipped':t!=null?'ETA '+fmt(t):s.opt?'Bonus stop':''}<br><button class="btn sm" style="margin-top:8px" onclick="__say('${s.id}')">Hear about it</button>`})}
  fitAll();
  map.on('dragstart',()=>setFollow(false));
 }
@@ -330,21 +329,21 @@ async function saveTiles(){
 /* ---------- reservation pacing (real clock) ---------- */
 const RES=900,STAY={prs:15,ship:15,vision:15,north:10,drakes:20,seals:30,hd:20},TONY={prs:22,ship:32,vision:47,north:52,drakes:55,seals:60,hd:37};
 const LEG={'prs>ship':15,'ship>vision':15,'vision>north':20,'north>drakes':10,'drakes>seals':15,'seals>hd':30};
-const est=(a,b,c,d)=>Math.round(dist(a,b,c,d)/1609.344*2.9+3);
+const est=(a,b,c,d)=>Math.round(dist(a,b,c,d)/1609.344*3.3+3);
 const leg=(a,b)=>LEG[a.id+'>'+b.id]||est(a.lat,a.lon,b.lat,b.lon);
 const nowF=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60};
 function project(skip){
- const now=nowF();let t=now,last=null,wait=0;
- if(atId==='tony'||S.done.tony)return null;
+ const now=nowF(),etas={};let t=now,last=null,wait=0;
+ if(demo||atId==='tony'||S.done.tony)return null;
  if(atId){last=STOPS.find(x=>x.id===atId);const el=S.arr[atId]!=null?Math.max(0,now-S.arr[atId]):0;wait=Math.max(0,(STAY[atId]||0)-el);t+=wait}
  let far=-1;STOPS.forEach((s,i)=>{if(S.arr[s.id]!=null||s.id===atId)far=i});
  const rem=STOPS.filter((s,i)=>i>far&&s.id!=='tony'&&!S.done[s.id]&&!(skip&&skip[s.id])&&planned(s));
- for(const s of rem){if(last)t+=leg(last,s);else if(pos)t+=est(pos.lat,pos.lon,s.lat,s.lon);else return null;t+=STAY[s.id]||0;last=s}
+ for(const s of rem){if(last)t+=leg(last,s);else if(pos)t+=est(pos.lat,pos.lon,s.lat,s.lon);else return null;etas[s.id]=t;t+=STAY[s.id]||0;last=s}
  if(last)t+=TONY[last.id];
  else if(pos){const T=STOPS.find(x=>x.id==='tony');let near=null,nd=1e9;for(const s of STOPS){if(s.id==='tony')continue;const d=dist(pos.lat,pos.lon,s.lat,s.lon);if(d<nd){nd=d;near=s}}
   t+=nd<4000?Math.max(TONY[near.id],est(pos.lat,pos.lon,T.lat,T.lon)):est(pos.lat,pos.lon,T.lat,T.lon)}
  else return null;
- return{eta:t,now,wait,rem};
+ etas.tony=t;return{eta:t,now,wait,rem,etas};
 }
 function advise(){
  const skip={},names=[];
@@ -356,7 +355,7 @@ function advise(){
  const p=project(skip);return{names,ok:p&&p.eta<=RES,eta:p&&p.eta};
 }
 function paceHtml(){
- if(demo)return'';const p=project();if(!p||p.now>RES+90||p.now<300)return p?'':`<div class="pace">Tony’s Seafood, 3:00 PM. Leave the Chimney Rock seal overlook by 1:55 PM at the latest. Start the tour and this box tracks your real pace.</div>`;
+ if(demo)return'';const p=project();if(S.done.tony||atId==='tony')return'';if(!p||p.now>RES+90||p.now<300)return p?'':`<div class="pace">Tony’s Seafood, 3:00 PM. Leave the Chimney Rock seal overlook by 1:55 PM at the latest. Start the tour and this box tracks your real pace.</div>`;
  const slack=RES-p.eta;
  if(slack>=0){let h=`On pace for Tony’s at 3:00: arriving about ${fmt(p.eta)}, ${Math.floor(slack)} min to spare.`;
   if(atId&&TONY[atId])h+=` Leave here by ${fmt(p.now+p.wait+slack)}.`;return`<div class="pace">${h}</div>`}
@@ -367,7 +366,7 @@ function paceHtml(){
  return`<div class="pace late">${h}</div>`;
 }
 function paceTick(){
- if(!started||demo)return;renderNext();
+ if(!started||demo)return;renderNext();renderStops();
  if(!atId||atId==='tony'||!TONY[atId])return;
  const now=nowF(),p=project();
  if(now>=RES-TONY[atId]-5&&!S.heard['go_'+atId]){S.heard['go_'+atId]=1;save();narrate({id:'go',name:'Time to leave for Tony’s',say:`Time to head to Tony’s Seafood. It is about ${TONY[atId]} minutes from here, and your table is at three o’clock.`},'Reservation');return}
@@ -380,9 +379,9 @@ const isApple=/iPhone|iPad|Macintosh/.test(navigator.userAgent);
 const navUrl=s=>isApple?`https://maps.apple.com/?daddr=${s.lat},${s.lon}&dirflg=d`:`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
 function nowMin(){const d=new Date();return d.getHours()*60+d.getMinutes()}
 function renderNext(){
- const cur=current(),{times,stays}=plan(),el=$('#next');
+ const cur=current(),el=$('#next'),pj=project();
  if(!cur){el.innerHTML=`<div class="k">Tour complete</div><h3>That’s the whole loop.</h3><p class="sub">Every stop is checked off. Reset below to run it again.</p>`;return}
- const here=atId===cur.id,t=times[cur.id],label=cur.n?'Stop '+cur.n:cur.id==='prs'?'Coffee stop':'Dinner';
+ const here=atId===cur.id,label=cur.n?'Stop '+cur.n:cur.id==='prs'?'Coffee stop':'Dinner';
  let big='',sub='';
  if(pos){
   const d=dist(pos.lat,pos.lon,cur.lat,cur.lon),b=brg(pos.lat,pos.lon,cur.lat,cur.lon);
@@ -390,23 +389,27 @@ function renderNext(){
   big=here?`<div class="big"><b>You’re here</b></div>`:
    `<div class="big"><svg id="arrow" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32"/><path d="M32 10 L46 46 L32 38 L18 46Z" style="transform:rotate(${rot.toFixed(0)}deg)"/></svg><div><b>${miles(d)}</b><small>${compass(b)} of you, straight-line · arrow is ${head!=null?'relative to your direction of travel':'north-up until you’re moving'}</small></div></div>`;
  }else big=`<p class="sub" style="margin-top:8px">${started?'Waiting for a GPS fix…':'Start the tour to see live distance and direction.'}</p>`;
- if(t!=null){
-  const tt=cur.id==='tony'?'3:00 PM reservation':'planned '+fmt(t);
-  if(here&&stays[cur.id])sub=`${tt} · about ${STAY[cur.id]||stays[cur.id]} min here`;
-  else sub=tt+(cur.drive?' · '+cur.drive:'');
- }else sub='Bonus stop, not in this departure plan';
+ if(here)sub=cur.id==='tony'?'3:00 PM reservation':`About ${STAY[cur.id]||15} min here`;
+ else if(cur.id==='tony')sub='3:00 PM reservation'+(pj?` · you arrive about ${fmt(pj.eta)}`:'');
+ else if(pj&&pj.etas[cur.id]!=null)sub=`You arrive about ${fmt(pj.etas[cur.id])} · plan ${STAY[cur.id]||15} min there`;
+ else sub=cur.opt?'Bonus stop, only if you have time':'';
  el.innerHTML=`<div class="k">${here?'Now at':'Next'} · ${label}</div><h3>${esc(cur.name)}</h3>${big}<p class="sub">${esc(sub)}</p>${paceHtml()}
   <div class="row"><a class="btn sm coral" href="${navUrl(cur)}">Navigate</a><button class="btn sm" type="button" data-say="${cur.id}">Hear about it</button><button class="btn sm ghost" type="button" data-done="${cur.id}">${here?'Done here':'Skip'}</button></div>`;
 }
 function renderStops(){
- const{times,stays,tony,note}=plan(),cur=current();
- $('#sum').textContent=`Original plan for a ${fmt(S.dep)} departure (${note}). The box at the top tracks the real clock against your 3:00 PM table.`;
- $('#dep').innerHTML=DEPS.map(d=>`<button type="button" data-d="${d}" aria-pressed="${d===S.dep}">${fmt(d).replace(' AM','')}</button>`).join('');
+ const cur=current(),pj=project(),late=pj&&pj.eta>RES,adv=late?advise():null,sug=adv&&adv.ok?adv.names.map(s=>s.id):[];
+ $('#sum').textContent=demo?'Preview running: live times are paused.':pj?`Live times from your position and the clock, updated as you go. ${late?'You are running late for 3:00: see the box at the top.':'Arriving at Tony\u2019s about '+fmt(pj.eta)+'.'}`:'Tap Start live tour: times fill in from your GPS position and the clock.';
  $('#stops').innerHTML=STOPS.map(s=>{
-  const t=times[s.id],stay=stays[s.id]||0,isCur=cur&&cur.id===s.id;
+  const isCur=cur&&cur.id===s.id,e=pj&&pj.etas[s.id];let tm='—',sm='';
+  if(s.id==='tony'){tm='3:00 PM';sm=S.arr.tony!=null?'arrived '+fmt(S.arr.tony):pj?'you arrive ~'+fmt(pj.eta):'reservation'}
+  else if(atId===s.id){tm='Now';sm=pj?'leave by '+fmt(pj.now+pj.wait+Math.max(0,RES-pj.eta)):''}
+  else if(S.arr[s.id]!=null){tm=fmt(S.arr[s.id]);sm='visited'}
+  else if(S.done[s.id]){sm='skipped'}
+  else if(e!=null){tm=fmt(e);sm=(STAY[s.id]||15)+' min'}
+  else if(s.opt){sm='if time'}
   return`<article class="stop${S.done[s.id]?' done':''}${isCur?' cur':''}"><div class="hd">
-   <div class="time">${s.id==='tony'?'3:00 PM':t!=null?fmt(t):'—'}<small>${stay?stay+' min':s.id==='tony'?'arrive ~'+fmt(t):t==null?'if time':''}</small></div>
-   <div><h3>${s.n?`<span class="num">${s.n}</span>`:''}${esc(s.name)}${s.opt?'<span class="tag">Bonus</span>':''}${atId===s.id?'<span class="tag here">You’re here</span>':''}</h3>
+   <div class="time">${tm}<small>${sm}</small></div>
+   <div><h3>${s.n?`<span class="num">${s.n}</span>`:''}${esc(s.name)}${s.opt?'<span class="tag">Bonus</span>':''}${sug.includes(s.id)?'<span class="tag">Suggested skip</span>':''}${atId===s.id?'<span class="tag here">You’re here</span>':''}</h3>
     <p>${esc(s.desc)}</p>
     <details><summary>Details, tips and address</summary>
      ${s.drive?`<div class="facts"><span>Drive ${esc(s.drive)}</span><span>Walk ${esc(s.walk)}</span><span>Elevation ${esc(s.elev)}</span></div>`:''}
@@ -493,6 +496,7 @@ function onPos(lat,lon,acc,hdg,spd){
   }
  }
  if(changed){save();render()}else{renderNext();drawMe();if(S.trail.length%5===0)save()}
+ if(!demo&&Date.now()-(onPos.t||0)>20000){onPos.t=Date.now();renderStops()}
 }
 function startGeo(){
  if(!('geolocation'in navigator)){gps('off','No GPS in this browser');toast('This browser has no location support.');return}
@@ -512,7 +516,7 @@ function simPath(){
  const A=RD.A,rev=a=>a.slice().reverse(),out=[];
  const add=a=>a.forEach(p=>out.push(p));
  add(A.slice(0,15));add(RD.B);add(rev(RD.B));add(A.slice(14,19));add(RD.C);add(rev(RD.C));add(A.slice(18,22));add(RD.D);add(rev(RD.D));add(A.slice(21));add(RD.W);add(rev(RD.W));
- if(plan().hd){add(rev(A.slice(12)));add(RD.E);add(rev(RD.E));add(rev(A.slice(0,13)))}else add(rev(A));
+ add(rev(A));
  add(RD.F);
  const dense=[];for(let i=0;i<out.length-1;i++){const a=out[i],b=out[i+1],n=Math.max(1,Math.round(dist(a[0],a[1],b[0],b[1])/190));for(let k=0;k<n;k++)dense.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
  dense.push(out[out.length-1]);return dense;
