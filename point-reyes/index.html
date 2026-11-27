@@ -69,6 +69,15 @@ section{padding:20px 0}
 @media(prefers-reduced-motion:no-preference){#me .pulse{fill:none;stroke:#2a7fff;stroke-width:3;animation:pu 2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes pu{from{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(3)}}}
 .pace{border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:15px;font-weight:600;background:var(--chip);border-left:5px solid var(--ok)}
 .pace.late{border-left-color:var(--coral)}.pace .btn{margin-top:8px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-top:8px;padding-bottom:2px;justify-content:flex-start !important}
+.chip{flex:none;min-width:40px;height:44px;border-radius:999px;border:0;background:var(--bay);color:#fff;font-weight:700;font-size:16px;padding:0 10px}
+.chip.done{background:#8a9a9b}.chip.cur{background:var(--coral)}
+#sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.5);display:flex;align-items:flex-end}
+#sheet[hidden]{display:none}
+.sh{background:var(--bg);width:100%;max-width:760px;margin:0 auto;max-height:86vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px 32px}
+.sh .k{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--coral)}
+.sh .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+h3[data-open]{cursor:pointer}
 .cap{font-size:13px;color:var(--mute);margin:8px 2px 0}
 .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden}
 .seg button{border:0;background:none;color:var(--ink);font-weight:600;padding:0 16px;min-height:44px}
@@ -121,7 +130,8 @@ footer p{margin:0 0 10px}
  <span class="row" style="gap:6px;flex-wrap:nowrap">
   <button class="tog" id="vtog" type="button" aria-pressed="true">Voice on</button>
  </span>
-</div></div>
+</div>
+<div class="wrap chips" id="chips" aria-label="Open any stop"></div></div>
 
 <main>
 <section><div class="wrap">
@@ -161,10 +171,11 @@ footer p{margin:0 0 10px}
 <footer><div class="wrap">
  <p><b>How it works.</b> GPS comes from satellites, not the cell network, so tracking keeps going with no service. Keep this page open and the screen on; phones pause web pages that are in the background, so a stop may not announce itself until you reopen the page.</p>
  <p>Drive times and distances are estimates. Hours, fees and closures were current when the trip plan was written; check nps.gov/pore or call 415-464-5100 before you go. Distances shown to the next stop are straight-line. The saved map covers the peninsula down to street level; outside it, map tiles need a connection.</p>
- <p>Map data © OpenStreetMap contributors. Version 7.</p>
+ <p>Map data © OpenStreetMap contributors. Version 8.</p>
  <p><button class="btn ghost sm" id="reset" type="button">Reset tour progress</button></p>
 </div></footer>
 </main>
+<div id="sheet" hidden><div class="sh" role="dialog" aria-label="Stop details"><div id="shb"></div></div></div>
 <div id="toast" hidden role="status"></div>
 
 <script src="leaflet.js"></script>
@@ -249,7 +260,7 @@ const compass=b=>['north','northeast','east','southeast','south','southwest','we
 
 /* ---------- state ---------- */
 const KEY='prt-v1',DEPS=[540,570,600];
-const fresh=()=>({dep:570,done:{},arr:{},heard:{},voice:true,trail:[]});
+const fresh=()=>({dep:570,done:{},arr:{},heard:{},voice:true,trail:[],next:null});
 let S=fresh(),demo=null,pos=null,head=null,lastFix=null,nowItem=null,watchId=null,started=false,atId=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 if(!DEPS.includes(S.dep))S.dep=570;
@@ -270,6 +281,7 @@ function plan(){
 const planned=s=>s.id!=='hd';
 function current(){
  if(atId){const s=STOPS.find(x=>x.id===atId);if(s&&!S.done[s.id])return s}
+ if(S.next){const s=STOPS.find(x=>x.id===S.next);if(s&&!S.done[s.id])return s}
  return STOPS.find(s=>!S.done[s.id]&&(planned(s)||S.arr[s.id]))||null;
 }
 
@@ -286,7 +298,7 @@ function initMap(){
  L.polygon(LAND.map(r=>r.map(c=>[c[1],c[0]])),{pane:'sketch',color:'#b9ad8e',weight:1,fillColor:'#f3ecd9',fillOpacity:1,interactive:false}).addTo(map);
  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:14,maxZoom:17,attribution:'© OpenStreetMap contributors'}).addTo(map);
  trailL=L.polyline([],{color:'#d2502f',weight:5,opacity:.8,interactive:false}).addTo(map);
- for(const s of STOPS){stM[s.id]=L.marker([s.lat,s.lon],{icon:stIcon(s,null)}).addTo(map).bindPopup(()=>{const p=project(),t=p&&p.etas[s.id];return `<b>${esc(s.name)}</b><br>${s.id==='tony'?'3:00 PM reservation':S.done[s.id]?'Done or skipped':t!=null?'ETA '+fmt(t):s.opt?'Bonus stop':''}<br><button class="btn sm" style="margin-top:8px" onclick="__say('${s.id}')">Hear about it</button>`})}
+ for(const s of STOPS){stM[s.id]=L.marker([s.lat,s.lon],{icon:stIcon(s,null)}).addTo(map).on('click',()=>openStop(s.id))}
  fitAll();
  map.on('dragstart',()=>setFollow(false));
 }
@@ -337,7 +349,8 @@ function project(skip){
  if(demo||atId==='tony'||S.done.tony)return null;
  if(atId){last=STOPS.find(x=>x.id===atId);const el=S.arr[atId]!=null?Math.max(0,now-S.arr[atId]):0;wait=Math.max(0,(STAY[atId]||0)-el);t+=wait}
  let far=-1;STOPS.forEach((s,i)=>{if(S.arr[s.id]!=null||s.id===atId)far=i});
- const rem=STOPS.filter((s,i)=>i>far&&s.id!=='tony'&&!S.done[s.id]&&!(skip&&skip[s.id])&&planned(s));
+ let rem=STOPS.filter((s,i)=>i>far&&s.id!=='tony'&&!S.done[s.id]&&!(skip&&skip[s.id])&&planned(s));
+ if(S.next&&S.next!=='tony'&&S.next!==atId&&!S.done[S.next]&&!(skip&&skip[S.next])){const n=STOPS.find(x=>x.id===S.next);rem=[n,...rem.filter(x=>x!==n)]}
  for(const s of rem){if(last)t+=leg(last,s);else if(pos)t+=est(pos.lat,pos.lon,s.lat,s.lon);else return null;etas[s.id]=t;t+=STAY[s.id]||0;last=s}
  if(last)t+=TONY[last.id];
  else if(pos){const T=STOPS.find(x=>x.id==='tony');let near=null,nd=1e9;for(const s of STOPS){if(s.id==='tony')continue;const d=dist(pos.lat,pos.lon,s.lat,s.lon);if(d<nd){nd=d;near=s}}
@@ -409,7 +422,7 @@ function renderStops(){
   else if(s.opt){sm='if time'}
   return`<article class="stop${S.done[s.id]?' done':''}${isCur?' cur':''}"><div class="hd">
    <div class="time">${tm}<small>${sm}</small></div>
-   <div><h3>${s.n?`<span class="num">${s.n}</span>`:''}${esc(s.name)}${s.opt?'<span class="tag">Bonus</span>':''}${sug.includes(s.id)?'<span class="tag">Suggested skip</span>':''}${atId===s.id?'<span class="tag here">You’re here</span>':''}</h3>
+   <div><h3 data-open="${s.id}">${s.n?`<span class="num">${s.n}</span>`:''}${esc(s.name)}${s.opt?'<span class="tag">Bonus</span>':''}${sug.includes(s.id)?'<span class="tag">Suggested skip</span>':''}${atId===s.id?'<span class="tag here">You’re here</span>':''}</h3>
     <p>${esc(s.desc)}</p>
     <details><summary>Details, tips and address</summary>
      ${s.drive?`<div class="facts"><span>Drive ${esc(s.drive)}</span><span>Walk ${esc(s.walk)}</span><span>Elevation ${esc(s.elev)}</span></div>`:''}
@@ -418,7 +431,24 @@ function renderStops(){
      <div class="row" style="margin-top:8px"><a class="btn sm coral" href="${navUrl(s)}">Navigate</a><button class="btn sm" type="button" data-say="${s.id}">Hear about it</button><button class="btn sm ghost" type="button" data-copy="${esc(s.addr)}">Copy address</button><button class="btn sm ghost" type="button" data-done="${s.id}">${S.done[s.id]?'Mark not done':'Mark done'}</button></div>
     </details></div></div></article>`}).join('');
 }
-function render(){renderNext();renderStops();drawMap()}
+let sheetId=null;
+const lab=s=>s.n?'Stop '+s.n:s.id==='prs'?'Coffee stop':'Dinner';
+function renderChips(){const cur=current();$('#chips').innerHTML=STOPS.map(s=>`<button class="chip${S.done[s.id]?' done':''}${cur&&cur.id===s.id?' cur':''}" type="button" data-open="${s.id}" aria-label="Open ${esc(s.name)}">${s.n||(s.id==='prs'?'☕':'🦪')}</button>`).join('')}
+function openStop(id){
+ const s=STOPS.find(x=>x.id===id);if(!s)return;sheetId=id;const pj=project(),e=pj&&pj.etas[id];
+ let st=atId===id?'You are here':S.arr[id]!=null?'Visited at '+fmt(S.arr[id]):S.done[id]?'Skipped':id==='tony'?'3:00 PM reservation'+(pj?', you arrive about '+fmt(pj.eta):''):e!=null?'You arrive about '+fmt(e):s.opt?'Bonus stop, not in the plan yet':'';
+ if(pos&&atId!==id)st+=(st?' · ':'')+miles(dist(pos.lat,pos.lon,s.lat,s.lon))+' away';
+ $('#shb').innerHTML=`<div class="top"><div><div class="k">${lab(s)}</div><h3>${esc(s.name)}</h3></div><button class="btn sm ghost" type="button" data-close>Close</button></div>
+  <p class="sub" style="margin-top:6px">${esc(st)}</p>
+  <div class="row"><button class="btn sm" type="button" data-say="${id}">Hear about it</button><a class="btn sm coral" href="${navUrl(s)}">Navigate</a>${atId===id?'':`<button class="btn sm ghost" type="button" data-next="${id}">Go here next</button>`}<button class="btn sm ghost" type="button" data-done="${id}">${S.done[id]?'Put back in tour':'Mark done / skip'}</button></div>
+  <p style="margin:14px 0 6px">${esc(s.say)}</p>
+  ${s.drive?`<div class="facts"><span>Walk ${esc(s.walk)}</span><span>Elevation ${esc(s.elev)}</span></div>`:''}
+  <ul style="margin:6px 0;padding-left:20px">${s.tips.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+  <p class="addr">${esc(s.addr)}</p><button class="btn sm ghost" type="button" data-copy="${esc(s.addr)}" style="margin-top:8px">Copy address</button>`;
+ $('#sheet').hidden=false;
+}
+function closeSheet(){sheetId=null;$('#sheet').hidden=true}
+function render(){renderNext();renderStops();renderChips();drawMap();if(sheetId)openStop(sheetId)}
 $('#guide').innerHTML=GUIDE.map(g=>`<div class="g"><b>${esc(g[0])}</b><p>${esc(g[1])}</p></div>`).join('');
 
 /* ---------- voice ---------- */
@@ -562,10 +592,12 @@ $('#reset').addEventListener('click',e=>{
  else{resetArm=Date.now();e.target.textContent='Tap again to confirm reset';setTimeout(()=>{if(resetArm)e.target.textContent='Reset tour progress'},4000)}
 });
 document.addEventListener('click',async e=>{
- const d=e.target.closest('[data-d]');if(d){S.dep=+d.dataset.d;save();render();return}
- const s=e.target.closest('[data-say]');if(s){const it=STOPS.find(x=>x.id===s.dataset.say);if(!S.voice&&TTS){S.voice=true;syncVoice()}narrate(it,'About this stop');$('#now').scrollIntoView({behavior:'smooth',block:'nearest'});return}
+ if(e.target.id==='sheet'||e.target.closest('[data-close]')){closeSheet();return}
+ const nx=e.target.closest('[data-next]');if(nx){const id=nx.dataset.next;S.next=id;delete S.done[id];closeSheet();save();render();toast('Set as your next stop');scrollTo({top:0,behavior:'smooth'});return}
+ const op=e.target.closest('[data-open]');if(op){openStop(op.dataset.open);return}
+ const s=e.target.closest('[data-say]');if(s){const it=STOPS.find(x=>x.id===s.dataset.say);if(!S.voice&&TTS){S.voice=true;syncVoice()}narrate(it,'About this stop');if(!sheetId)$('#now').scrollIntoView({behavior:'smooth',block:'nearest'});return}
  const ks=e.target.closest('[data-skipset]');if(ks){ks.dataset.skipset.split(',').forEach(id=>{S.done[id]=true});save();render();toast('Skipped. Schedule updated.');return}
- const k=e.target.closest('[data-done]');if(k){const id=k.dataset.done;S.done[id]=!S.done[id];if(S.done[id]&&atId===id)atId=null;save();render();return}
+ const k=e.target.closest('[data-done]');if(k){const id=k.dataset.done;S.done[id]=!S.done[id];if(S.done[id]&&atId===id)atId=null;if(S.done[id]&&S.next===id)S.next=null;save();render();return}
  const c=e.target.closest('[data-copy]');if(c){let ok=false;try{await navigator.clipboard.writeText(c.dataset.copy);ok=true}catch(x){}toast(ok?'Address copied':'Copy blocked here: press and hold the address to copy it')}
 });
 
