@@ -11,6 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="leaflet.css">
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#0e1a1d);--ink:light-dark(#122326,#e8efee);--mute:light-dark(#4d6064,#a3b5b6);
@@ -91,6 +92,14 @@ footer{font-size:14px;color:var(--mute);padding:20px 0 60px;border-top:1px solid
 footer p{margin:0 0 10px}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:15px;font-weight:600;z-index:20;max-width:92vw;text-align:center}
 #toast[hidden]{display:none}
+#lmap{height:min(66vh,560px);border-radius:18px;border:1px solid var(--line);background:var(--sea);position:relative;z-index:0}
+.stm{width:30px;height:30px;border-radius:50%;background:#1d4e57;color:#fff;border:2.5px solid #fff;display:grid;place-items:center;font:700 14px system-ui;box-shadow:0 1px 5px rgba(0,0,0,.45)}
+.stm.cur{background:#d2502f}.stm.done{background:#8a9a9b}
+.me{position:relative;width:48px;height:48px}.me .cone{position:absolute;inset:0;transition:transform .3s}.me .cone[hidden]{display:none}
+.me .mept{position:absolute;left:15px;top:15px;width:18px;height:18px;border-radius:50%;background:#2a7fff;border:3px solid #fff;box-shadow:0 0 5px rgba(0,0,0,.5)}
+#hud{font-weight:650;font-size:16px;margin:10px 2px 0}
+.leaflet-popup-content{font:15px/1.4 system-ui,sans-serif;margin:12px 14px}.leaflet-popup-content b{font-size:16px}
+.el input,.el select{font:16px system-ui;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;width:100%;margin:6px 0}
 </style>
 </head>
 <body>
@@ -124,8 +133,10 @@ footer p{margin:0 0 10px}
 </div></section>
 
 <section style="padding-top:0"><div class="wrap">
- <svg id="map" viewBox="0 0 1000 953" role="img" aria-label="Schematic map of the Point Reyes peninsula with tour stops and your live position"></svg>
- <p class="cap" id="mapcap">Schematic map: your blue dot and the numbered stops are placed by true GPS coordinates, but the coastline and dotted roads are simplified sketches. Use your maps app for turn-by-turn.</p>
+ <div id="lmap" role="application" aria-label="Interactive map with tour stops and your live position"></div>
+ <p id="hud">Start the tour to see your heading and speed.</p>
+ <div class="row" style="margin-top:10px"><button class="tog" id="follow" type="button" aria-pressed="true">Follow me</button><button class="tog" id="fit" type="button">Whole tour</button></div>
+ <p class="cap" id="tmsg"></p>
 </div></section>
 
 <section style="padding-top:0"><div class="wrap">
@@ -136,17 +147,26 @@ footer p{margin:0 0 10px}
 </div></section>
 
 <section style="padding-top:0"><div class="wrap">
+ <details class="el"><summary>Better voice: ElevenLabs (set up while you have signal)</summary>
+  <p class="cap" style="margin-top:0">Paste your ElevenLabs API key and this phone records all the narration once and keeps it for offline playback. The key is used only from this phone, straight to ElevenLabs, and is not saved.</p>
+  <input id="elkey" type="password" placeholder="ElevenLabs API key" autocomplete="off" aria-label="ElevenLabs API key">
+  <select id="elvoice" aria-label="Voice"><option value="JBFqnCBsd6RMkjVDRZzb">George (default)</option><option value="21m00Tcm4TlvDq8ikWAM">Rachel (default)</option></select>
+  <div class="row"><button class="btn sm ghost" id="elvoices" type="button">Load my voices</button><button class="btn sm coral" id="elgen" type="button">Record narration</button><button class="btn sm ghost" id="elclear" type="button">Remove recordings</button></div>
+  <p class="cap" id="elmsg" aria-live="polite"></p>
+ </details>
  <details><summary>Field guide: wildlife, restrooms, weather, fees</summary><div class="guide" id="guide"></div></details>
 </div></section>
 
 <footer><div class="wrap">
  <p><b>How it works.</b> GPS comes from satellites, not the cell network, so tracking keeps going with no service. Keep this page open and the screen on; phones pause web pages that are in the background, so a stop may not announce itself until you reopen the page.</p>
- <p>Drive times and distances are estimates. Hours, fees and closures were current when the trip plan was written; check nps.gov/pore or call 415-464-5100 before you go. Distances shown to the next stop are straight-line.</p>
+ <p>Drive times and distances are estimates. Hours, fees and closures were current when the trip plan was written; check nps.gov/pore or call 415-464-5100 before you go. Distances shown to the next stop are straight-line. The saved map covers the peninsula down to street level; outside it, map tiles need a connection.</p>
+ <p>Map data © OpenStreetMap contributors. Version 2.</p>
  <p><button class="btn ghost sm" id="reset" type="button">Reset tour progress</button></p>
 </div></footer>
 </main>
 <div id="toast" hidden role="status"></div>
 
+<script src="leaflet.js"></script>
 <script>
 {
 const LAND=[[[-123.2511,38.8084],[-123.1363,38.8091],[-123.1366,38.8394],[-123.0812,38.8384],[-123.081,38.8524],[-123.0277,38.8529],[-123.0069,38.8512],[-122.9425,38.8504],[-122.8216,38.8501],[-122.8087,38.8366],[-122.7989,38.839],[-122.7958,38.8388],[-122.7914,38.8304],[-122.7802,38.8268],[-122.7605,38.8105],[-122.7487,38.8042],[-122.7482,38.7878],[-122.7353,38.7776],[-122.7246,38.7643],[-122.7201,38.7535],[-122.7086,38.7488],[-122.7123,38.7422],[-122.7104,38.7321],[-122.7009,38.7289],[-122.6918,38.7109],[-122.6723,38.7063],[-122.6475,38.7069],[-122.6466,38.7062],[-122.6384,38.694],[-122.6395,38.6891],[-122.6255,38.6744],[-122.6274,38.6675],[-122.6237,38.6643],[-122.6242,38.6498],[-122.6341,38.6369],[-122.6283,38.623],[-122.6447,38.6022],[-122.6464,38.5986],[-122.6305,38.579],[-122.6321,38.5699],[-122.6204,38.5657],[-122.6208,38.5603],[-122.6033,38.5588],[-122.5851,38.5491],[-122.574,38.5404],[-122.5698,38.53],[-122.5687,38.529],[-122.5528,38.5257],[-122.5439,38.52],[-122.5449,38.4963],[-122.5314,38.4785],[-122.5296,38.4696],[-122.5162,38.4709],[-122.508,38.4645],[-122.5073,38.4573],[-122.483,38.4527],[-122.48,38.443],[-122.4914,38.4344],[-122.4955,38.4235],[-122.4706,38.4049],[-122.4659,38.3904],[-122.4479,38.3793],[-122.4576,38.3672],[-122.4472,38.359],[-122.4395,38.3581],[-122.4267,38.3488],[-122.4201,38.3383],[-122.4054,38.3221],[-122.3946,38.3047],[-122.4037,38.2996],[-122.4008,38.2895],[-122.4046,38.2814],[-122.397,38.2721],[-122.3882,38.2742],[-122.3899,38.2607],[-122.3746,38.2445],[-122.3668,38.247],[-122.3599,38.2305],[-122.3589,38.2095],[-122.3504,38.2006],[-122.3605,38.1951],[-122.3574,38.184],[-122.3679,38.1835],[-122.3695,38.1745],[-122.3662,38.1609],[-122.3676,38.1588],[-122.3711,38.1577],[-122.3968,38.1615],[-122.4068,38.1556],[-122.407,38.1557],[-122.3985,38.1433],[-122.405,38.1348],[-122.4295,38.1253],[-122.4402,38.1174],[-122.4523,38.1177],[-122.4809,38.1143],[-122.4936,38.1106],[-122.5006,38.1118],[-122.5028,38.113],[-122.5069,38.1167],[-122.5079,38.1181],[-122.5105,38.123],[-122.5131,38.1322],[-122.524,38.1435],[-122.5437,38.1581],[-122.5579,38.1602],[-122.5592,38.1686],[-122.5665,38.1791],[-122.5651,38.1822],[-122.5679,38.1838],[-122.5782,38.1836],[-122.5926,38.1888],[-122.6033,38.181],[-122.6257,38.1823],[-122.6282,38.1789],[-122.6492,38.1811],[-122.6672,38.1897],[-122.6806,38.1896],[-122.6865,38.1942],[-122.7014,38.1961],[-122.723,38.2071],[-122.7399,38.207],[-122.9017,38.3169],[-122.9079,38.3183],[-122.9069,38.3202],[-122.9111,38.3212],[-122.9125,38.3204],[-122.9165,38.3199],[-122.9169,38.3134],[-122.9354,38.3096],[-122.9459,38.3112],[-122.9493,38.3119],[-122.9594,38.3157],[-122.9652,38.3171],[-122.969,38.3108],[-122.9816,38.3111],[-122.994,38.3064],[-122.9951,38.3057],[-122.9936,38.3001],[-123.0027,38.2957],[-123.0243,38.3104],[-123.0399,38.3187],[-123.0382,38.3227],[-123.0497,38.3339],[-123.0552,38.3261],[-123.0566,38.3144],[-123.0648,38.3042],[-123.0751,38.3199],[-123.0687,38.3347],[-123.0676,38.3566],[-123.0812,38.3784],[-123.0855,38.3906],[-123.0964,38.3939],[-123.0984,38.4065],[-123.1089,38.4203],[-123.1147,38.4215],[-123.1271,38.4472],[-123.1333,38.4541],[-123.1421,38.4561],[-123.1639,38.473],[-123.1919,38.4893],[-123.2148,38.4991],[-123.232,38.5031],[-123.2357,38.5094],[-123.2511,38.5102],[-123.2791,38.5327],[-123.2857,38.5399],[-123.3043,38.5479],[-123.3107,38.5562],[-123.332,38.5655],[-123.3391,38.5721],[-123.3382,38.5817],[-123.3433,38.5902],[-123.372,38.6073],[-123.3746,38.6161],[-123.3986,38.6481],[-123.4084,38.6545],[-123.4104,38.6628],[-123.4198,38.6735],[-123.4319,38.6796],[-123.4335,38.6896],[-123.4409,38.6992],[-123.4498,38.7041],[-123.4628,38.7181],[-123.475,38.7218],[-123.4888,38.7304],[-123.4927,38.7363],[-123.5108,38.7406],[-123.5243,38.7493],[-123.5337,38.7684],[-123.5331,38.7684],[-123.5285,38.7644],[-123.5181,38.7636],[-123.5167,38.7674],[-123.5159,38.7681],[-123.5108,38.7674],[-123.497,38.7786],[-123.4439,38.7768],[-123.3682,38.7771],[-123.3684,38.8066],[-123.2946,38.8072],[-123.2718,38.8084],[-123.2511,38.8084]],[[-122.4727,37.832],[-122.4786,37.8313],[-122.4785,37.8312],[-122.4792,37.8309],[-122.4787,37.8288],[-122.4788,37.8268],[-122.4792,37.8256],[-122.4803,37.8257],[-122.4829,37.8258],[-122.4859,37.8263],[-122.4917,37.8255],[-122.4924,37.8249],[-122.4936,37.8238],[-122.4945,37.8234],[-122.4948,37.8227],[-122.4955,37.8224],[-122.499,37.8223],[-122.4998,37.8217],[-122.4994,37.8199],[-122.5001,37.8201],[-122.5015,37.8217],[-122.502,37.8214],[-122.5028,37.821],[-122.5034,37.8212],[-122.5042,37.821],[-122.5046,37.8216],[-122.5054,37.8222],[-122.5052,37.8229],[-122.5121,37.8244],[-122.5238,37.8242],[-122.5257,37.8219],[-122.5256,37.8212],[-122.526,37.8212],[-122.5262,37.8211],[-122.5488,37.836],[-122.5634,37.8524],[-122.5888,37.8615],[-122.5988,37.8729],[-122.6179,37.877],[-122.6424,37.8971],[-122.6557,37.9032],[-122.6769,37.925],[-122.6972,37.9344],[-122.6824,37.9062],[-122.6975,37.8988],[-122.7017,37.8939],[-122.7273,37.9039],[-122.7367,37.9255],[-122.7547,37.9354],[-122.7662,37.9378],[-122.7711,37.9439],[-122.7821,37.9476],[-122.7922,37.9702],[-122.7981,37.9774],[-122.8121,37.985],[-122.8212,37.9963],[-122.8565,38.0167],[-122.8833,38.0256],[-122.906,38.0295],[-122.9133,38.0341],[-122.9315,38.0353],[-122.9375,38.0461],[-122.9269,38.0639],[-122.9443,38.0618],[-122.9507,38.0581],[-122.9493,38.0461],[-122.9397,38.0317],[-122.9608,38.0274],[-122.9786,38.0137],[-122.9906,37.9946],[-123.0178,37.994],[-122.9962,38.0331],[-122.9606,38.1131],[-122.9504,38.1452],[-122.9495,38.1642],[-122.9557,38.178],[-122.9666,38.1832],[-122.9665,38.1992],[-122.9806,38.2141],[-122.9817,38.223],[-122.9919,38.2326],[-122.9874,38.238],[-122.9615,38.2126],[-122.9516,38.2061],[-122.943,38.1942],[-122.9301,38.1841],[-122.9208,38.1689],[-122.9091,38.1593],[-122.9039,38.1457],[-122.8964,38.1407],[-122.8825,38.1234],[-122.8716,38.1163],[-122.8394,38.0871],[-122.8253,38.0908],[-122.8509,38.1134],[-122.8647,38.1192],[-122.8629,38.1273],[-122.8718,38.139],[-122.8821,38.1447],[-122.901,38.1654],[-122.9035,38.1733],[-122.9177,38.1905],[-122.9216,38.2011],[-122.9316,38.2123],[-122.9455,38.2203],[-122.954,38.2192],[-122.9525,38.2302],[-122.9706,38.2319],[-122.9675,38.2506],[-122.9784,38.2705],[-122.9865,38.2731],[-123.0027,38.2957],[-122.9936,38.3001],[-122.9951,38.3057],[-122.994,38.3064],[-122.9816,38.3111],[-122.969,38.3108],[-122.9652,38.3171],[-122.9594,38.3157],[-122.9493,38.3119],[-122.9459,38.3112],[-122.9354,38.3096],[-122.9169,38.3134],[-122.9165,38.3199],[-122.9125,38.3204],[-122.9111,38.3212],[-122.9069,38.3202],[-122.9079,38.3183],[-122.9017,38.3169],[-122.7399,38.207],[-122.723,38.2071],[-122.7014,38.1961],[-122.6865,38.1942],[-122.6806,38.1896],[-122.6672,38.1897],[-122.6492,38.1811],[-122.6282,38.1789],[-122.6257,38.1823],[-122.6033,38.181],[-122.5926,38.1888],[-122.5782,38.1836],[-122.5679,38.1838],[-122.5651,38.1822],[-122.5665,38.1791],[-122.5592,38.1686],[-122.5579,38.1602],[-122.5437,38.1581],[-122.524,38.1435],[-122.5131,38.1322],[-122.5105,38.123],[-122.5079,38.1181],[-122.5069,38.1167],[-122.5028,38.113],[-122.5006,38.1118],[-122.4936,38.1106],[-122.4884,38.1052],[-122.495,38.0927],[-122.4889,38.091],[-122.4843,38.0721],[-122.4983,38.0483],[-122.4985,38.0416],[-122.5067,38.0283],[-122.5093,38.0156],[-122.4884,38.0143],[-122.4826,38.0091],[-122.4659,38.0044],[-122.447,37.9856],[-122.456,37.9801],[-122.4654,37.9847],[-122.4727,37.9824],[-122.4765,37.9742],[-122.4952,37.97],[-122.4899,37.9645],[-122.4871,37.948],[-122.4798,37.9438],[-122.4891,37.937],[-122.5045,37.9435],[-122.5057,37.9369],[-122.5005,37.9254],[-122.4746,37.9152],[-122.4723,37.9033],[-122.4576,37.8941],[-122.4494,37.894],[-122.438,37.8815],[-122.451,37.872],[-122.4708,37.8706],[-122.4736,37.8851],[-122.4886,37.8953],[-122.4983,37.8936],[-122.4988,37.8776],[-122.5123,37.8888],[-122.5124,37.8778],[-122.5005,37.8715],[-122.4929,37.8633],[-122.4784,37.8556],[-122.4798,37.8474],[-122.4727,37.832]]];
@@ -253,29 +273,56 @@ function current(){
 }
 
 /* ---------- map ---------- */
-const BX={l:-123.04,r:-122.78,t:38.17,b:37.975},MW=1000,MH=953;
-const px=(lat,lon)=>[(lon-BX.l)/(BX.r-BX.l)*MW,(BX.t-lat)/(BX.t-BX.b)*MH];
-const path=pts=>pts.map((p,i)=>{const[x,y]=px(p[0],p[1]);return(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}).join('');
-function drawMap(){
- const cur=current();
- let h=LAND.map(r=>`<path class="land" d="${path(r.map(c=>[c[1],c[0]]))}Z"/>`).join('');
- h+=`<text class="lab" x="70" y="560">Pacific Ocean</text><text class="lab" x="420" y="840">Drakes Bay</text>`;
- h+=Object.values(RD).map(r=>`<path class="road" d="${path(r)}"/>`).join('');
- h+=`<path class="trail" id="trail" d=""/>`;
- h+=STOPS.map(s=>{const[x,y]=px(s.lat,s.lon);const lab=s.n||(s.id==='prs'?'☕':'🦪');
-  return`<g class="st${S.done[s.id]?' done':''}${cur&&cur.id===s.id?' cur':''}"><circle cx="${x}" cy="${y}" r="21"/><text x="${x}" y="${y+8}">${lab}</text></g>`}).join('');
- h+=`<g id="me" hidden><circle class="acc" r="30"/><circle class="pulse" r="14"/><circle class="pt" r="13"/></g>`;
- $('#map').innerHTML=h;drawMe();
+const BX={l:-123.04,r:-122.78,t:38.17,b:37.975};
+let map=null,meM=null,accC=null,trailL=null,stM={},follow=true,spdNow=null,comp=null;
+const stIcon=(s,cur)=>L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="stm${S.done[s.id]?' done':''}${cur&&cur.id===s.id?' cur':''}">${s.n||(s.id==='prs'?'☕':'🦪')}</div>`});
+window.__say=id=>{const it=STOPS.find(x=>x.id===id);if(!S.voice&&TTS){S.voice=true;syncVoice()}narrate(it,'About this stop')};
+function initMap(){
+ if(!window.L){$('#lmap').textContent='Map library missing.';return}
+ map=L.map('lmap',{minZoom:9,maxZoom:17,zoomSnap:.5});
+ map.attributionControl.setPrefix(false);
+ map.createPane('sketch').style.zIndex=150;
+ L.polygon(LAND.map(r=>r.map(c=>[c[1],c[0]])),{pane:'sketch',color:'#b9ad8e',weight:1,fillColor:'#f3ecd9',fillOpacity:1,interactive:false}).addTo(map);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:14,maxZoom:17,attribution:'© OpenStreetMap contributors'}).addTo(map);
+ trailL=L.polyline([],{color:'#d2502f',weight:5,opacity:.8,interactive:false}).addTo(map);
+ for(const s of STOPS){stM[s.id]=L.marker([s.lat,s.lon],{icon:stIcon(s,null)}).addTo(map).bindPopup(()=>{const t=plan().times[s.id];return `<b>${esc(s.name)}</b><br>${s.id==='tony'?'3:00 PM reservation':t!=null?'Planned '+fmt(t):'Bonus stop'}<br><button class="btn sm" style="margin-top:8px" onclick="__say('${s.id}')">Hear about it</button>`})}
+ fitAll();
+ map.on('dragstart',()=>setFollow(false));
 }
+function fitAll(){if(map)map.fitBounds(STOPS.map(s=>[s.lat,s.lon]),{padding:[28,28]})}
+function setFollow(v){follow=v;$('#follow').setAttribute('aria-pressed',v);if(v&&pos&&map)map.setView([pos.lat,pos.lon],Math.max(map.getZoom(),14))}
+function drawMap(){if(!map)return;const cur=current();for(const s of STOPS)stM[s.id].setIcon(stIcon(s,cur));drawMe()}
+function rotCone(){const c=document.querySelector('.me .cone');if(c){if(head==null)c.hidden=true;else{c.hidden=false;c.style.transform=`rotate(${head.toFixed(0)}deg)`}}}
 function drawMe(){
- const me=$('#me');if(!me)return;
- if(S.trail.length>1)$('#trail').setAttribute('d',path(S.trail));
- if(!pos){me.setAttribute('hidden','');return}
- const on=pos.lat<BX.t&&pos.lat>BX.b&&pos.lon>BX.l&&pos.lon<BX.r;
- if(!on){me.setAttribute('hidden','');$('#mapcap').textContent=`You are ${miles(dist(pos.lat,pos.lon,STOPS[0].lat,STOPS[0].lon))} from Point Reyes Station, outside this map. Your blue dot will appear when you reach the peninsula.`;return}
- $('#mapcap').textContent='Schematic map: your blue dot and the numbered stops are placed by true GPS coordinates, but the coastline and dotted roads are simplified sketches. Use your maps app for turn-by-turn.';
- const[x,y]=px(pos.lat,pos.lon);me.removeAttribute('hidden');me.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})`);
- me.querySelector('.acc').setAttribute('r',Math.max(16,Math.min(140,(pos.acc||0)/((BX.t-BX.b)*111000)*MH)));
+ if(!map)return;
+ trailL.setLatLngs(S.trail);
+ if(!pos){if(meM){meM.remove();accC.remove();meM=accC=null}return}
+ const ll=[pos.lat,pos.lon];
+ if(!meM){
+  accC=L.circle(ll,{radius:pos.acc||10,color:'#2a7fff',weight:1,fillOpacity:.12,interactive:false}).addTo(map);
+  meM=L.marker(ll,{interactive:false,zIndexOffset:1000,icon:L.divIcon({className:'',iconSize:[48,48],iconAnchor:[24,24],html:'<div class="me"><div class="cone" hidden><svg viewBox="0 0 48 48" width="48" height="48"><path d="M24 1 L35 21 H13Z" fill="#2a7fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div><div class="mept"></div></div>'})}).addTo(map);
+ }else{meM.setLatLng(ll);accC.setLatLng(ll);accC.setRadius(pos.acc||10)}
+ rotCone();
+ const mph=spdNow!=null&&spdNow>=0?Math.round(spdNow*2.23694):null;
+ $('#hud').textContent=(head!=null?`Heading ${Math.round(head)}° ${['N','NE','E','SE','S','SW','W','NW'][Math.round(head/45)%8]}`:'Heading: waiting for movement')+(mph!=null?` · ${mph} mph`:'')+` · ±${Math.round((pos.acc||0)*3.28084)} ft`;
+ if(follow)map.setView(ll,Math.max(map.getZoom(),13),{animate:true});
+}
+function startCompass(){
+ const on=e=>{let h=null;if(e.webkitCompassHeading!=null)h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=(360-e.alpha)%360;if(h==null)return;comp=h;if(!demo&&(spdNow==null||spdNow<1.5)){head=h;rotCone()}};
+ try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')addEventListener('deviceorientation',on)}).catch(()=>{});else{addEventListener('deviceorientationabsolute',on);addEventListener('deviceorientation',on)}}catch(e){}
+}
+function tileUrls(){const o=[];for(let z=10;z<=14;z++){const n=2**z,X=l=>Math.floor((l+180)/360*n),Y=la=>Math.floor((1-Math.log(Math.tan(rad(la))+1/Math.cos(rad(la)))/Math.PI)/2*n);
+ for(let x=X(BX.l);x<=X(BX.r);x++)for(let y=Y(BX.t);y<=Y(BX.b);y++)o.push(`https://tile.openstreetmap.org/${z}/${x}/${y}.png`)}return o}
+let tilesBusy=false;
+async function saveTiles(){
+ if(!('caches'in window)||tilesBusy)return;tilesBusy=true;
+ try{const urls=tileUrls(),c=await caches.open('prt-tiles');let have=0,fail=0;const todo=[];
+  for(const u of urls){(await c.match(u,{ignoreVary:true}))?have++:todo.push(u)}
+  const upd=()=>$('#tmsg').textContent=have>=urls.length?`✓ Detailed map saved for offline (${urls.length} map tiles covering the whole peninsula).`:`Saving detailed map for offline: ${have} of ${urls.length}`+(fail?` · ${fail} failed; reopen with signal to retry`:'…');
+  upd();if(!navigator.onLine){if(have<urls.length)$('#tmsg').textContent=`Offline map incomplete (${have} of ${urls.length}). Open once with signal to finish.`;return}
+  let i=0;const work=async()=>{while(i<todo.length){const u=todo[i++];try{const r=await fetch(u);if(r.ok){await c.put(u,r);have++}else fail++}catch(e){fail++}upd()}};
+  await Promise.all([work(),work()]);
+ }catch(e){}finally{tilesBusy=false}
 }
 
 /* ---------- render ---------- */
@@ -330,18 +377,49 @@ function speak(text){
  if(!TTS||!S.voice)return;
  try{speechSynthesis.cancel();(text.match(/[^.!?]+[.!?]+/g)||[text]).forEach(p=>{const u=new SpeechSynthesisUtterance(p.trim());if(voice)u.voice=voice;u.lang='en-US';u.rate=.97;speechSynthesis.speak(u)})}catch(e){}
 }
-const hush=()=>{try{TTS&&speechSynthesis.cancel()}catch(e){}};
+const AU=new Audio();
+const hush=()=>{try{AU.pause()}catch(e){}try{TTS&&speechSynthesis.cancel()}catch(e){}};
+async function clipUrl(id){try{const c=await caches.open('prt-audio'),r=await c.match('./audio/'+id+'.mp3');return r?URL.createObjectURL(await r.blob()):null}catch(e){return null}}
+async function play(item){
+ hush();if(!S.voice)return;
+ const u=await clipUrl(item.id);
+ if(u){try{AU.src=u;await AU.play();return}catch(e){}}
+ speak(item.say);
+}
 function narrate(item,kind){
- nowItem=item;$('#now').hidden=false;$('#nowk').textContent=kind||'Now playing';$('#nowt').textContent=item.name;$('#nowp').textContent=item.say;speak(item.say);
+ nowItem=item;$('#now').hidden=false;$('#nowk').textContent=kind||'Now playing';$('#nowt').textContent=item.name;$('#nowp').textContent=item.say;play(item);
+}
+async function elCount(){try{const c=await caches.open('prt-audio');const n=(await c.keys()).length;if(n)$('#elmsg').textContent=`✓ ${n} ElevenLabs recordings saved on this phone for offline playback.`;return n}catch(e){return 0}}
+async function elErr(r){let m='';try{m=(await r.text()).slice(0,160)}catch(e){}return `ElevenLabs said ${r.status}. ${m}`}
+async function elVoices(){
+ const key=$('#elkey').value.trim();if(!key){$('#elmsg').textContent='Paste your API key first.';return}
+ $('#elmsg').textContent='Loading voices…';
+ try{const r=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':key}});if(!r.ok){$('#elmsg').textContent=await elErr(r)+' You can still record with a default voice.';return}
+  const j=await r.json();$('#elvoice').innerHTML=j.voices.map(v=>`<option value="${esc(v.voice_id)}">${esc(v.name)}</option>`).join('');$('#elmsg').textContent=`${j.voices.length} voices loaded. Pick one, then Record narration.`}
+ catch(e){$('#elmsg').textContent='Could not reach ElevenLabs. Check your signal.'}
+}
+async function elGen(){
+ const key=$('#elkey').value.trim(),vid=$('#elvoice').value;if(!key){$('#elmsg').textContent='Paste your API key first.';return}
+ const all=[...STOPS,...POIS];let n=0;$('#elgen').disabled=true;
+ try{const c=await caches.open('prt-audio');
+  for(const it of all){$('#elmsg').textContent=`Recording ${n+1} of ${all.length}: ${it.name}…`;
+   const r=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(vid)}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({text:it.say,model_id:'eleven_multilingual_v2'})});
+   if(!r.ok){$('#elmsg').textContent=await elErr(r)+` (${n} of ${all.length} saved; the rest will use the phone voice.)`;return}
+   await c.put('./audio/'+it.id+'.mp3',new Response(await r.blob(),{headers:{'Content-Type':'audio/mpeg'}}));n++}
+  $('#elkey').value='';await elCount();toast('Narration recorded. Tap Hear about it to check.');
+ }catch(e){$('#elmsg').textContent=`Stopped after ${n} of ${all.length}: lost connection. Tap Record again with signal.`}
+ finally{$('#elgen').disabled=false}
 }
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)}
-function syncVoice(){const b=$('#vtog');b.setAttribute('aria-pressed',S.voice);b.textContent=!TTS?'No voice here':S.voice?'Voice on':'Voice off'}
+function syncVoice(){const b=$('#vtog');b.setAttribute('aria-pressed',S.voice);b.textContent=S.voice?'Voice on':'Voice off'}
 
 /* ---------- position handling ---------- */
 function gps(state,txt){$('#gdot').className='dot '+state;$('#gtxt').textContent=txt}
 function onPos(lat,lon,acc,hdg,spd){
- const prev=pos;pos={lat,lon,acc};lastFix=Date.now();
+ const prev=pos;pos={lat,lon,acc};lastFix=Date.now();spdNow=spd;
  if(hdg!=null&&!isNaN(hdg)&&(spd==null||spd>1.5))head=hdg;
+ else if(demo&&prev&&dist(prev.lat,prev.lon,lat,lon)>25)head=brg(prev.lat,prev.lon,lat,lon);
+ else if(!demo&&comp!=null)head=comp;
  else if(prev&&dist(prev.lat,prev.lon,lat,lon)>25)head=brg(prev.lat,prev.lon,lat,lon);
  const lt=S.trail[S.trail.length-1];
  if(!lt||dist(lt[0],lt[1],lat,lon)>120){S.trail.push([+lat.toFixed(5),+lon.toFixed(5)]);if(S.trail.length>900)S.trail.splice(0,2,S.trail[0])}
@@ -391,13 +469,13 @@ function simPath(){
  dense.push(out[out.length-1]);return dense;
 }
 function stopDemo(){
- if(!demo)return;clearInterval(demo.t);hush();const keep=demo.keep;demo=null;S=keep;pos=null;head=null;atId=null;nowItem=null;$('#now').hidden=true;
+ if(!demo)return;clearInterval(demo.t);hush();const keep=demo.keep;demo=null;S=keep;pos=null;head=null;spdNow=null;atId=null;nowItem=null;$('#now').hidden=true;
  $('#demo').textContent='Preview a simulated drive';gps(started?'weak':'', started?'Finding GPS…':'GPS not started');render();
 }
 function startDemo(){
  if(demo){stopDemo();return}
  const keep=S;demo={keep,i:0,pause:0,p:null};S=Object.assign(fresh(),{dep:keep.dep,voice:keep.voice});atId=null;pos=null;demo.p=simPath();
- $('#demo').textContent='Stop preview';toast('Preview: a sped-up drive of the whole loop');render();
+ follow=true;$('#follow').setAttribute('aria-pressed',true);$('#demo').textContent='Stop preview';toast('Preview: a sped-up drive; its path is approximate, not on the real roads');render();
  $('#next').scrollIntoView({behavior:'smooth',block:'start'});
  demo.t=setInterval(()=>{
   if(demo.pause>0){demo.pause--;return}
@@ -409,12 +487,18 @@ function startDemo(){
 /* ---------- events ---------- */
 $('#start').addEventListener('click',()=>{
  if(demo)stopDemo();started=true;
+ try{AU.src='data:audio/wav;base64,UklGRqQMAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YYAMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==';AU.play().catch(()=>{})}catch(e){}
+ startCompass();setFollow(true);
  if(TTS&&S.voice){try{const u=new SpeechSynthesisUtterance('Tour started. I will speak up as you reach each stop.');if(voice)u.voice=voice;u.lang='en-US';speechSynthesis.speak(u)}catch(e){}}
  startGeo();wake();$('#start').textContent='Tour running';renderNext();$('#next').scrollIntoView({behavior:'smooth',block:'start'});
 });
 $('#demo').addEventListener('click',startDemo);
-$('#vtog').addEventListener('click',()=>{if(!TTS)return;S.voice=!S.voice;if(!S.voice)hush();syncVoice();save()});
-$('#replay').addEventListener('click',()=>{if(nowItem){if(!S.voice&&TTS){S.voice=true;syncVoice()}speak(nowItem.say)}});
+$('#follow').addEventListener('click',()=>setFollow(!follow));
+$('#fit').addEventListener('click',()=>{setFollow(false);fitAll()});
+$('#elvoices').addEventListener('click',elVoices);$('#elgen').addEventListener('click',elGen);
+$('#elclear').addEventListener('click',async()=>{try{await caches.delete('prt-audio')}catch(e){}$('#elmsg').textContent='Recordings removed. The phone voice will be used.'});
+$('#vtog').addEventListener('click',()=>{S.voice=!S.voice;if(!S.voice)hush();syncVoice();save()});
+$('#replay').addEventListener('click',()=>{if(nowItem){if(!S.voice){S.voice=true;syncVoice()}play(nowItem)}});
 $('#hush').addEventListener('click',hush);
 let resetArm=0;
 $('#reset').addEventListener('click',e=>{
@@ -431,9 +515,12 @@ document.addEventListener('click',async e=>{
 /* ---------- offline install ---------- */
 if(!window.isSecureContext)$('#secwarn').hidden=false;
 if('serviceWorker'in navigator&&location.protocol==='https:'){
- navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('#offl').textContent='✓ Saved on this device. It will open with no signal. Add it to your home screen for one-tap access.'}).catch(()=>{});
+ navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('#offl').textContent='✓ Saved on this device. It will open with no signal. Add it to your home screen for one-tap access.';saveTiles()}).catch(()=>{});
+ let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!rl&&!started){rl=true;location.reload()}});
 }
-syncVoice();render();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+addEventListener('online',saveTiles);
+syncVoice();initMap();render();elCount();if(!('serviceWorker'in navigator&&location.protocol==='https:'))saveTiles();
 }
 </script>
 </body>
