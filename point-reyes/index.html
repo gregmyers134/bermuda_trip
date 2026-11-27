@@ -162,7 +162,7 @@ footer p{margin:0 0 10px}
 <footer><div class="wrap">
  <p><b>How it works.</b> GPS comes from satellites, not the cell network, so tracking keeps going with no service. Keep this page open and the screen on; phones pause web pages that are in the background, so a stop may not announce itself until you reopen the page.</p>
  <p>Drive times and distances are estimates. Hours, fees and closures were current when the trip plan was written; check nps.gov/pore or call 415-464-5100 before you go. Distances shown to the next stop are straight-line. The saved map covers the peninsula down to street level; outside it, map tiles need a connection.</p>
- <p>Map data © OpenStreetMap contributors. Version 3.</p>
+ <p>Map data © OpenStreetMap contributors. Version 4.</p>
  <p><button class="btn ghost sm" id="reset" type="button">Reset tour progress</button></p>
 </div></footer>
 </main>
@@ -337,8 +337,8 @@ function project(skip){
  const now=nowF();let t=now,last=null,wait=0;
  if(atId==='tony'||S.done.tony)return null;
  if(atId){last=STOPS.find(x=>x.id===atId);const el=S.arr[atId]!=null?Math.max(0,now-S.arr[atId]):0;wait=Math.max(0,(STAY[atId]||0)-el);t+=wait}
- let far=-1;STOPS.forEach((s,i)=>{if(S.arr[s.id]!=null||S.done[s.id]||s.id===atId)far=i});
- const rem=STOPS.filter((s,i)=>i>far&&s.id!=='tony'&&!(skip&&skip[s.id])&&planned(s));
+ let far=-1;STOPS.forEach((s,i)=>{if(S.arr[s.id]!=null||s.id===atId)far=i});
+ const rem=STOPS.filter((s,i)=>i>far&&s.id!=='tony'&&!S.done[s.id]&&!(skip&&skip[s.id])&&planned(s));
  for(const s of rem){if(last)t+=leg(last,s);else if(pos)t+=est(pos.lat,pos.lon,s.lat,s.lon);else return null;t+=STAY[s.id]||0;last=s}
  if(last)t+=TONY[last.id];
  else if(pos){const T=STOPS.find(x=>x.id==='tony');let near=null,nd=1e9;for(const s of STOPS){if(s.id==='tony')continue;const d=dist(pos.lat,pos.lon,s.lat,s.lon);if(d<nd){nd=d;near=s}}
