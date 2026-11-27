@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Point Reyes Live Tour</title>
+<meta name="theme-color" content="#16393f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pt Reyes Tour">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1a1d);--ink:light-dark(#122326,#e8efee);--mute:light-dark(#4d6064,#a3b5b6);
+--bay:light-dark(#1d4e57,#16393f);--bay2:light-dark(#2f6f78,#5fb0bb);--coral:light-dark(#c9482a,#f07a59);
+--line:light-dark(#dfe6e5,#24363a);--card:light-dark(#f4f7f6,#14252a);--chip:light-dark(#e6efee,#1b3237);
+--sea:light-dark(#cfe4e6,#12313a);--land:light-dark(#f3ecd9,#2a3a34);--ok:light-dark(#1f7a4d,#5fd39a)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:ui-serif,Georgia,"Times New Roman",serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,7vw,44px)}h2{font-size:24px;margin-bottom:12px}h3{font-size:20px}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.btn{border:0;border-radius:999px;min-height:48px;padding:0 20px;font-weight:650;background:var(--bay);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.coral{background:var(--coral)}
+.btn.ghost{background:none;color:var(--ink);border:1.5px solid var(--line)}
+.btn.sm{min-height:44px;padding:0 14px;font-size:15px}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+header{background:var(--bay);color:#f4f8f7;padding:26px 0 22px}
+header p{color:#d4e4e2;margin:10px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#hero .row{margin-top:18px}
+#hero .btn{background:var(--coral)}#hero .btn.ghost{background:none;color:#fff;border-color:rgba(255,255,255,.45)}
+.warn{background:#5a2a1d;color:#ffe3d6;border-radius:12px;padding:12px 14px;margin-top:14px;font-size:15px}
+.bar{position:sticky;top:0;z-index:9;background:var(--bg);border-bottom:1px solid var(--line);padding:8px 0}
+.bar .wrap{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.pill{display:inline-flex;align-items:center;gap:7px;background:var(--chip);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%;background:#999}
+.dot.on{background:var(--ok)}.dot.weak{background:#e0a030}.dot.off{background:var(--coral)}
+.tog{border:1.5px solid var(--line);background:none;color:var(--ink);border-radius:999px;min-height:44px;padding:0 12px;font-size:14px;font-weight:600}
+.tog[aria-pressed=true]{background:var(--bay);border-color:var(--bay);color:#fff}
+section{padding:20px 0}
+#next{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+#next .k{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--coral)}
+.big{display:flex;align-items:center;gap:14px;margin:8px 0 4px}
+.big b{font:700 44px/1 ui-serif,Georgia,serif;white-space:nowrap}
+.big small{display:block;font-size:14px;color:var(--mute)}
+#arrow{width:64px;height:64px;flex:none}
+#arrow circle{fill:var(--chip)}#arrow path{fill:var(--coral);transition:transform .4s;transform-origin:32px 32px}
+.sub{font-size:15px;color:var(--mute);margin:2px 0 12px}
+#now{background:var(--bay);color:#f4f8f7;border-radius:18px;padding:16px;margin-top:14px}
+#now[hidden]{display:none}
+#now .k{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#f6b691}
+#now p{margin:8px 0 12px;font-size:17px}
+#now .btn{background:rgba(255,255,255,.16)}
+#map{display:block;width:100%;height:auto;border-radius:18px;border:1px solid var(--line);background:var(--sea);touch-action:pan-y}
+#map .land{fill:var(--land);stroke:light-dark(#b9ad8e,#46594f);stroke-width:2;stroke-linejoin:round}
+#map .road{fill:none;stroke:var(--bay2);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2 9;opacity:.9}
+#map .trail{fill:none;stroke:var(--coral);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+#map text.lab{font:600 22px system-ui,sans-serif;fill:var(--mute);font-style:italic}
+#map .st circle{fill:var(--bay);stroke:#fff;stroke-width:3}
+#map .st.done circle{fill:#8a9a9b}#map .st.cur circle{fill:var(--coral)}
+#map .st text{font:700 22px system-ui,sans-serif;fill:#fff;text-anchor:middle}
+#me .acc{fill:#2a7fff;opacity:.15}#me .pt{fill:#2a7fff;stroke:#fff;stroke-width:4}
+@media(prefers-reduced-motion:no-preference){#me .pulse{fill:none;stroke:#2a7fff;stroke-width:3;animation:pu 2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes pu{from{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(3)}}}
+.cap{font-size:13px;color:var(--mute);margin:8px 2px 0}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:none;color:var(--ink);font-weight:600;padding:0 16px;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--bay);color:#fff}
+.stop{border-top:1px solid var(--line);padding:16px 0}
+.stop .hd{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;align-items:start}
+.time{font:700 19px ui-serif,Georgia,serif;color:var(--bay2);white-space:nowrap}
+.time small{display:block;font:500 13px system-ui,sans-serif;color:var(--mute)}
+.num{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--bay);color:#fff;font:700 14px system-ui;margin-right:8px;vertical-align:2px}
+.stop.cur .num{background:var(--coral)}
+.stop.done h3{color:var(--mute);text-decoration:line-through}
+.tag{font:700 12px system-ui;background:var(--coral);color:#fff;border-radius:6px;padding:2px 8px;margin-left:6px;vertical-align:3px;white-space:nowrap}
+.tag.here{background:var(--ok);color:light-dark(#fff,#062)}
+.facts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.facts span{background:var(--chip);border-radius:8px;padding:3px 9px;font-size:14px}
+.stop p{margin:6px 0}.stop ul{margin:6px 0;padding-left:20px}
+.addr{font-size:15px;color:var(--mute);user-select:all}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--bay2)}
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.g{background:var(--card);border-radius:14px;padding:14px 16px}
+.g b{display:block;font:700 17px ui-serif,Georgia,serif;margin-bottom:4px}.g p{margin:0;font-size:15px;color:var(--mute)}
+footer{font-size:14px;color:var(--mute);padding:20px 0 60px;border-top:1px solid var(--line)}
+footer p{margin:0 0 10px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:15px;font-weight:600;z-index:20;max-width:92vw;text-align:center}
+#toast[hidden]{display:none}
+</style>
+</head>
+<body>
+<header id="hero"><div class="wrap">
+ <h1>Point Reyes, the scenic way</h1>
+ <p>A live, GPS-guided driving tour. It follows your position, tells you about each place as you arrive, and tracks the day's schedule through to oysters at Tony's Seafood at 3:00 PM. Works with no cell signal.</p>
+ <div class="row">
+  <button class="btn" id="start" type="button">Start live tour</button>
+  <button class="btn ghost" id="demo" type="button">Preview a simulated drive</button>
+ </div>
+ <div class="warn" id="secwarn" hidden>This copy was opened as a local file, so the browser may refuse to share your location. For live GPS on a phone, open the tour from its hosted https link once while you have signal (see README). The preview still works here.</div>
+ <p id="offl" style="font-size:14px"></p>
+</div></header>
+
+<div class="bar"><div class="wrap">
+ <span class="pill" aria-live="polite"><span class="dot" id="gdot"></span><span id="gtxt">GPS not started</span></span>
+ <span class="row" style="gap:6px;flex-wrap:nowrap">
+  <button class="tog" id="vtog" type="button" aria-pressed="true">Voice on</button>
+ </span>
+</div></div>
+
+<main>
+<section><div class="wrap">
+ <div id="next" aria-live="polite"></div>
+ <div id="now" hidden>
+  <div class="k" id="nowk">Now playing</div>
+  <h3 id="nowt"></h3>
+  <p id="nowp"></p>
+  <div class="row"><button class="btn sm" id="replay" type="button">Play again</button><button class="btn sm" id="hush" type="button">Stop audio</button></div>
+ </div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+ <svg id="map" viewBox="0 0 1000 953" role="img" aria-label="Schematic map of the Point Reyes peninsula with tour stops and your live position"></svg>
+ <p class="cap" id="mapcap">Schematic map: your blue dot and the numbered stops are placed by true GPS coordinates, but the coastline and dotted roads are simplified sketches. Use your maps app for turn-by-turn.</p>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+ <h2>The day</h2>
+ <div class="row" style="margin-bottom:6px"><span style="font-size:15px;color:var(--mute)">Leave SF</span><div class="seg" id="dep" role="group" aria-label="Departure time"></div></div>
+ <p class="cap" id="sum" style="margin:0 0 8px"></p>
+ <div id="stops"></div>
+</div></section>
+
+<section style="padding-top:0"><div class="wrap">
+ <details><summary>Field guide: wildlife, restrooms, weather, fees</summary><div class="guide" id="guide"></div></details>
+</div></section>
+
+<footer><div class="wrap">
+ <p><b>How it works.</b> GPS comes from satellites, not the cell network, so tracking keeps going with no service. Keep this page open and the screen on; phones pause web pages that are in the background, so a stop may not announce itself until you reopen the page.</p>
+ <p>Drive times and distances are estimates. Hours, fees and closures were current when the trip plan was written; check nps.gov/pore or call 415-464-5100 before you go. Distances shown to the next stop are straight-line.</p>
+ <p><button class="btn ghost sm" id="reset" type="button">Reset tour progress</button></p>
+</div></footer>
+</main>
+<div id="toast" hidden role="status"></div>
+
+<script>
+{
+const LAND=[[[-123.2511,38.8084],[-123.1363,38.8091],[-123.1366,38.8394],[-123.0812,38.8384],[-123.081,38.8524],[-123.0277,38.8529],[-123.0069,38.8512],[-122.9425,38.8504],[-122.8216,38.8501],[-122.8087,38.8366],[-122.7989,38.839],[-122.7958,38.8388],[-122.7914,38.8304],[-122.7802,38.8268],[-122.7605,38.8105],[-122.7487,38.8042],[-122.7482,38.7878],[-122.7353,38.7776],[-122.7246,38.7643],[-122.7201,38.7535],[-122.7086,38.7488],[-122.7123,38.7422],[-122.7104,38.7321],[-122.7009,38.7289],[-122.6918,38.7109],[-122.6723,38.7063],[-122.6475,38.7069],[-122.6466,38.7062],[-122.6384,38.694],[-122.6395,38.6891],[-122.6255,38.6744],[-122.6274,38.6675],[-122.6237,38.6643],[-122.6242,38.6498],[-122.6341,38.6369],[-122.6283,38.623],[-122.6447,38.6022],[-122.6464,38.5986],[-122.6305,38.579],[-122.6321,38.5699],[-122.6204,38.5657],[-122.6208,38.5603],[-122.6033,38.5588],[-122.5851,38.5491],[-122.574,38.5404],[-122.5698,38.53],[-122.5687,38.529],[-122.5528,38.5257],[-122.5439,38.52],[-122.5449,38.4963],[-122.5314,38.4785],[-122.5296,38.4696],[-122.5162,38.4709],[-122.508,38.4645],[-122.5073,38.4573],[-122.483,38.4527],[-122.48,38.443],[-122.4914,38.4344],[-122.4955,38.4235],[-122.4706,38.4049],[-122.4659,38.3904],[-122.4479,38.3793],[-122.4576,38.3672],[-122.4472,38.359],[-122.4395,38.3581],[-122.4267,38.3488],[-122.4201,38.3383],[-122.4054,38.3221],[-122.3946,38.3047],[-122.4037,38.2996],[-122.4008,38.2895],[-122.4046,38.2814],[-122.397,38.2721],[-122.3882,38.2742],[-122.3899,38.2607],[-122.3746,38.2445],[-122.3668,38.247],[-122.3599,38.2305],[-122.3589,38.2095],[-122.3504,38.2006],[-122.3605,38.1951],[-122.3574,38.184],[-122.3679,38.1835],[-122.3695,38.1745],[-122.3662,38.1609],[-122.3676,38.1588],[-122.3711,38.1577],[-122.3968,38.1615],[-122.4068,38.1556],[-122.407,38.1557],[-122.3985,38.1433],[-122.405,38.1348],[-122.4295,38.1253],[-122.4402,38.1174],[-122.4523,38.1177],[-122.4809,38.1143],[-122.4936,38.1106],[-122.5006,38.1118],[-122.5028,38.113],[-122.5069,38.1167],[-122.5079,38.1181],[-122.5105,38.123],[-122.5131,38.1322],[-122.524,38.1435],[-122.5437,38.1581],[-122.5579,38.1602],[-122.5592,38.1686],[-122.5665,38.1791],[-122.5651,38.1822],[-122.5679,38.1838],[-122.5782,38.1836],[-122.5926,38.1888],[-122.6033,38.181],[-122.6257,38.1823],[-122.6282,38.1789],[-122.6492,38.1811],[-122.6672,38.1897],[-122.6806,38.1896],[-122.6865,38.1942],[-122.7014,38.1961],[-122.723,38.2071],[-122.7399,38.207],[-122.9017,38.3169],[-122.9079,38.3183],[-122.9069,38.3202],[-122.9111,38.3212],[-122.9125,38.3204],[-122.9165,38.3199],[-122.9169,38.3134],[-122.9354,38.3096],[-122.9459,38.3112],[-122.9493,38.3119],[-122.9594,38.3157],[-122.9652,38.3171],[-122.969,38.3108],[-122.9816,38.3111],[-122.994,38.3064],[-122.9951,38.3057],[-122.9936,38.3001],[-123.0027,38.2957],[-123.0243,38.3104],[-123.0399,38.3187],[-123.0382,38.3227],[-123.0497,38.3339],[-123.0552,38.3261],[-123.0566,38.3144],[-123.0648,38.3042],[-123.0751,38.3199],[-123.0687,38.3347],[-123.0676,38.3566],[-123.0812,38.3784],[-123.0855,38.3906],[-123.0964,38.3939],[-123.0984,38.4065],[-123.1089,38.4203],[-123.1147,38.4215],[-123.1271,38.4472],[-123.1333,38.4541],[-123.1421,38.4561],[-123.1639,38.473],[-123.1919,38.4893],[-123.2148,38.4991],[-123.232,38.5031],[-123.2357,38.5094],[-123.2511,38.5102],[-123.2791,38.5327],[-123.2857,38.5399],[-123.3043,38.5479],[-123.3107,38.5562],[-123.332,38.5655],[-123.3391,38.5721],[-123.3382,38.5817],[-123.3433,38.5902],[-123.372,38.6073],[-123.3746,38.6161],[-123.3986,38.6481],[-123.4084,38.6545],[-123.4104,38.6628],[-123.4198,38.6735],[-123.4319,38.6796],[-123.4335,38.6896],[-123.4409,38.6992],[-123.4498,38.7041],[-123.4628,38.7181],[-123.475,38.7218],[-123.4888,38.7304],[-123.4927,38.7363],[-123.5108,38.7406],[-123.5243,38.7493],[-123.5337,38.7684],[-123.5331,38.7684],[-123.5285,38.7644],[-123.5181,38.7636],[-123.5167,38.7674],[-123.5159,38.7681],[-123.5108,38.7674],[-123.497,38.7786],[-123.4439,38.7768],[-123.3682,38.7771],[-123.3684,38.8066],[-123.2946,38.8072],[-123.2718,38.8084],[-123.2511,38.8084]],[[-122.4727,37.832],[-122.4786,37.8313],[-122.4785,37.8312],[-122.4792,37.8309],[-122.4787,37.8288],[-122.4788,37.8268],[-122.4792,37.8256],[-122.4803,37.8257],[-122.4829,37.8258],[-122.4859,37.8263],[-122.4917,37.8255],[-122.4924,37.8249],[-122.4936,37.8238],[-122.4945,37.8234],[-122.4948,37.8227],[-122.4955,37.8224],[-122.499,37.8223],[-122.4998,37.8217],[-122.4994,37.8199],[-122.5001,37.8201],[-122.5015,37.8217],[-122.502,37.8214],[-122.5028,37.821],[-122.5034,37.8212],[-122.5042,37.821],[-122.5046,37.8216],[-122.5054,37.8222],[-122.5052,37.8229],[-122.5121,37.8244],[-122.5238,37.8242],[-122.5257,37.8219],[-122.5256,37.8212],[-122.526,37.8212],[-122.5262,37.8211],[-122.5488,37.836],[-122.5634,37.8524],[-122.5888,37.8615],[-122.5988,37.8729],[-122.6179,37.877],[-122.6424,37.8971],[-122.6557,37.9032],[-122.6769,37.925],[-122.6972,37.9344],[-122.6824,37.9062],[-122.6975,37.8988],[-122.7017,37.8939],[-122.7273,37.9039],[-122.7367,37.9255],[-122.7547,37.9354],[-122.7662,37.9378],[-122.7711,37.9439],[-122.7821,37.9476],[-122.7922,37.9702],[-122.7981,37.9774],[-122.8121,37.985],[-122.8212,37.9963],[-122.8565,38.0167],[-122.8833,38.0256],[-122.906,38.0295],[-122.9133,38.0341],[-122.9315,38.0353],[-122.9375,38.0461],[-122.9269,38.0639],[-122.9443,38.0618],[-122.9507,38.0581],[-122.9493,38.0461],[-122.9397,38.0317],[-122.9608,38.0274],[-122.9786,38.0137],[-122.9906,37.9946],[-123.0178,37.994],[-122.9962,38.0331],[-122.9606,38.1131],[-122.9504,38.1452],[-122.9495,38.1642],[-122.9557,38.178],[-122.9666,38.1832],[-122.9665,38.1992],[-122.9806,38.2141],[-122.9817,38.223],[-122.9919,38.2326],[-122.9874,38.238],[-122.9615,38.2126],[-122.9516,38.2061],[-122.943,38.1942],[-122.9301,38.1841],[-122.9208,38.1689],[-122.9091,38.1593],[-122.9039,38.1457],[-122.8964,38.1407],[-122.8825,38.1234],[-122.8716,38.1163],[-122.8394,38.0871],[-122.8253,38.0908],[-122.8509,38.1134],[-122.8647,38.1192],[-122.8629,38.1273],[-122.8718,38.139],[-122.8821,38.1447],[-122.901,38.1654],[-122.9035,38.1733],[-122.9177,38.1905],[-122.9216,38.2011],[-122.9316,38.2123],[-122.9455,38.2203],[-122.954,38.2192],[-122.9525,38.2302],[-122.9706,38.2319],[-122.9675,38.2506],[-122.9784,38.2705],[-122.9865,38.2731],[-123.0027,38.2957],[-122.9936,38.3001],[-122.9951,38.3057],[-122.994,38.3064],[-122.9816,38.3111],[-122.969,38.3108],[-122.9652,38.3171],[-122.9594,38.3157],[-122.9493,38.3119],[-122.9459,38.3112],[-122.9354,38.3096],[-122.9169,38.3134],[-122.9165,38.3199],[-122.9125,38.3204],[-122.9111,38.3212],[-122.9069,38.3202],[-122.9079,38.3183],[-122.9017,38.3169],[-122.7399,38.207],[-122.723,38.2071],[-122.7014,38.1961],[-122.6865,38.1942],[-122.6806,38.1896],[-122.6672,38.1897],[-122.6492,38.1811],[-122.6282,38.1789],[-122.6257,38.1823],[-122.6033,38.181],[-122.5926,38.1888],[-122.5782,38.1836],[-122.5679,38.1838],[-122.5651,38.1822],[-122.5665,38.1791],[-122.5592,38.1686],[-122.5579,38.1602],[-122.5437,38.1581],[-122.524,38.1435],[-122.5131,38.1322],[-122.5105,38.123],[-122.5079,38.1181],[-122.5069,38.1167],[-122.5028,38.113],[-122.5006,38.1118],[-122.4936,38.1106],[-122.4884,38.1052],[-122.495,38.0927],[-122.4889,38.091],[-122.4843,38.0721],[-122.4983,38.0483],[-122.4985,38.0416],[-122.5067,38.0283],[-122.5093,38.0156],[-122.4884,38.0143],[-122.4826,38.0091],[-122.4659,38.0044],[-122.447,37.9856],[-122.456,37.9801],[-122.4654,37.9847],[-122.4727,37.9824],[-122.4765,37.9742],[-122.4952,37.97],[-122.4899,37.9645],[-122.4871,37.948],[-122.4798,37.9438],[-122.4891,37.937],[-122.5045,37.9435],[-122.5057,37.9369],[-122.5005,37.9254],[-122.4746,37.9152],[-122.4723,37.9033],[-122.4576,37.8941],[-122.4494,37.894],[-122.438,37.8815],[-122.451,37.872],[-122.4708,37.8706],[-122.4736,37.8851],[-122.4886,37.8953],[-122.4983,37.8936],[-122.4988,37.8776],[-122.5123,37.8888],[-122.5124,37.8778],[-122.5005,37.8715],[-122.4929,37.8633],[-122.4784,37.8556],[-122.4798,37.8474],[-122.4727,37.832]]];
+const STOPS=[
+ {id:'prs',name:'Point Reyes Station',lat:38.0682,lon:-122.8067,r:260,addr:'Bovine Bakery, 11315 Shoreline Hwy, Point Reyes Station, CA 94956',drive:'~40 mi · 1 hr 15 min from SF',walk:'~0.1 mi',elev:'Flat',
+  desc:'The park’s gateway town. Coffee and a pastry to go at Bovine Bakery, and the last gas before the coast.',
+  tips:['Bovine typically opens 6:30 AM weekdays, 7 AM weekends; expect a line','Last gas and real groceries before the coast'],
+  say:'Welcome to Point Reyes Station, the gateway town to the seashore. It began in 1875 as a stop on a narrow-gauge railroad that hauled butter from the local dairies to San Francisco. Bovine Bakery on the main street is the classic stop: morning buns, bear claws and scones. This is your last gas and real groceries before the coast, so fill up now. Plan on about fifteen minutes.'},
+ {id:'ship',n:1,name:'Point Reyes Shipwreck, Inverness',lat:38.0979,lon:-122.8508,r:230,addr:'12781 Sir Francis Drake Blvd, Inverness, CA 94937',drive:'~5 mi · 15 min',walk:'<0.1 mi',elev:'Flat',
+  desc:'A weathered wooden fishing boat beached on the tidal flats of Tomales Bay behind the Inverness Store.',
+  tips:['It burned in 2016 and is unsafe to board: photograph only','Ground can be muddy; low tide is most photogenic'],
+  say:'This is Inverness. Behind the Inverness Store sits the Point Reyes shipwreck. Park beside the store and walk around the back. The boat, named the Point Reyes, was hauled onto this mudflat years ago for a restoration that never happened. A fire in 2016 damaged the stern, so it is unsafe to board. Photograph only. Low tide gives you reflections on the flats, and the ground can be muddy.'},
+ {id:'vision',n:2,name:'Mount Vision Overlook',lat:38.0958,lon:-122.8874,r:260,addr:'Mount Vision Rd, Inverness, CA 94937 (38.0958, -122.8874)',drive:'~4 mi · 15 min',walk:'None',elev:'Car climbs to ~1,280 ft',
+  desc:'The big panorama of the day, reached by car: the headlands, Drakes Estero, the Great Beach and, on clear days, the Farallon Islands.',
+  tips:['Narrow, single-lane, twisty road: go slow','Closed on high fire-danger days; if fogged in, skip ahead'],
+  say:'You are at Mount Vision Overlook, nearly thirteen hundred feet above the sea, and the big panorama of the day. Below you is Drakes Estero, shaped like a hand with its fingers spread. Beyond it are the long straight line of the Great Beach, the headlands, and on a clear day the Farallon Islands, about twenty miles out. The trees around you are Bishop pines. In October 1995 the Vision Fire started near here and burned about twelve thousand acres. Bishop pines need fire to open their cones, and the young forest you see grew back afterward. No walking needed. If it is fogged in, move on.'},
+ {id:'north',n:3,name:'Point Reyes Beach North',lat:38.0772,lon:-122.9751,r:280,addr:'North Beach parking lot, Sir Francis Drake Blvd, Inverness, CA 94937 (38.0772, -122.9751)',drive:'~8 mi · 20 min',walk:'0–0.1 mi',elev:'None from the dune top',
+  desc:'The wild, open Pacific: miles of surf and dunes on the Great Beach. You can take it all in from the top of the dune.',
+  tips:['Dangerous surf: admire, don’t wade','Often the windiest stop; bring a layer'],
+  say:'Point Reyes Beach North, part of the Great Beach: about eleven miles of unbroken sand facing the open Pacific. Nothing stands between you and Japan, and the surf shows it. Sneaker waves and a steep shore break make this one of the most dangerous beaches on the coast, so admire it and stay well back from the water. You can take it all in from the top of the dune beside the parking lot. This is usually the windiest stop of the day, so bring a layer.'},
+ {id:'drakes',n:4,name:'Drakes Beach',lat:38.0280,lon:-122.9615,r:300,addr:'Kenneth C. Patrick Visitor Center, 1 Drakes Beach Rd, Inverness, CA 94937',drive:'~5 mi · 10 min',walk:'0–0.1 mi',elev:'Flat',
+  desc:'A sheltered cove on Drakes Bay framed by tall white cliffs. Visitor center with a minke whale skeleton, bookstore with coffee and snacks, flush toilets, picnic tables.',
+  tips:['Elephant seals haul out here Dec–Mar, visible from the lot behind barriers','Watch for tule elk on Drakes Beach Road','The café is closed; no pets'],
+  say:'Drakes Beach. The white cliffs around this cove are the reason for the name. In 1579 Francis Drake is believed to have beached the Golden Hind near here for repairs. The cliffs reminded his crew of the English Channel coast, so he called the land Nova Albion. The visitor center has a minke whale skeleton, a bookstore with coffee and snacks, and flush toilets. From December through March, elephant seals haul out right by the parking lot, behind barriers. The beach café is closed, and pets are not allowed. Plan on thirty minutes.'},
+ {id:'seals',n:5,name:'Elephant Seal Overlook, Chimney Rock',lat:37.9953,lon:-122.9795,r:200,addr:'Chimney Rock Trailhead, Chimney Rock Rd, Inverness, CA 94937 (overlook: 37.9974, -122.9822)',drive:'~6 mi · 15 min',walk:'~0.25–0.3 mi each way',elev:'~20 ft; one short paved incline',
+  desc:'Bluff-top views over Drakes Bay and the white cliffs, with the park’s biggest elephant seal colony on the beach below.',
+  tips:['The only real incline is the driveway on the way back up','Binoculars help; winter docents are often there on weekends','Vault toilet at the lot; Chimney Rock Road is narrow'],
+  say:'Chimney Rock trailhead. This is the one real walk of the day, about a quarter mile each way. Follow the signs down the driveway, bear left at the fork, then take the flat crushed-rock path to the Elephant Seal Overlook. The only incline is the driveway on your way back up. There is a vault toilet at the lot. Bring binoculars if you have them. I will tell you about the seals when you reach the overlook.'},
+ {id:'hd',n:6,opt:true,name:'Heart’s Desire Beach',lat:38.1325,lon:-122.8933,r:250,addr:'1100 Pierce Point Rd, Inverness, CA 94937 (38.1325, -122.8933)',drive:'~16 mi · 30 min',walk:'~0.1 mi',elev:'Flat',
+  desc:'A calm, wooded cove on Tomales Bay, the one bay-side beach of the day. Lot right behind the sand, restrooms, picnic tables.',
+  tips:['$8 per car day-use fee, card only','Tomales Bay State Park is open 8 AM to sunset'],
+  say:'Heart’s Desire Beach, in Tomales Bay State Park. After the open Pacific, this is the opposite: a calm, wooded cove on the bay, sheltered by Inverness Ridge. The lot sits right behind the sand, with restrooms and picnic tables. Day use is eight dollars per car, card only, and the park is open from eight until sunset. The woods around you are one of the finest old stands of Bishop pine left on the coast.'},
+ {id:'tony',name:'Tony’s Seafood · dinner 3:00 PM',lat:38.1470,lon:-122.8831,r:230,addr:'18863 Shoreline Hwy, Marshall, CA 94940 · (415) 663-1107',drive:'',walk:'—',elev:'—',
+  desc:'Part of the Hog Island Oyster Co. family, right on Tomales Bay. Raw and BBQ oysters, mussels in spicy tomato broth, clam chowder.',
+  tips:['Closed Mondays; Tue–Thu 11:30–4, Fri–Sun 11:30–7:30','Highway 1 along the bay into Marshall is gorgeous'],
+  say:'Welcome to Tony’s Seafood in Marshall. It opened in 1948 and is now part of the Hog Island Oyster Company family, with Tomales Bay right under the deck. The plan: raw and barbecued oysters, mussels in spicy tomato broth, and the clam chowder. Your table is at three o’clock. That is the end of the tour. Enjoy dinner.'}
+];
+const POIS=[
+ {id:'fault',name:'Crossing the San Andreas Fault',lat:38.0655,lon:-122.8260,r:380,say:'You have just crossed the San Andreas Fault. The marshy valley behind you, and all of Tomales Bay ahead on your right, sit directly on top of it. You are now riding on the Pacific Plate, which creeps northwest about two inches a year. In the 1906 earthquake this peninsula lurched north by as much as sixteen feet in under a minute. The granite under these hills matches rock in the Tehachapi Mountains, more than three hundred miles to the south.'},
+ {id:'estero',name:'Schooner Bay and the ranches',lat:38.0850,lon:-122.9290,r:550,say:'Near here the road passes Schooner Bay, an arm of Drakes Estero. Schooners once loaded butter here from the dairy ranches for the trip to San Francisco. The estero is now protected marine wilderness and an important pupping site for harbor seals. The open grassland ahead is the historic ranch district, where dairies were named by letters of the alphabet starting in the 1850s. Watch for cattle on the road.'},
+ {id:'elk',name:'Tule elk country',lat:38.0437,lon:-122.9790,r:500,say:'The turn for Drakes Beach is coming up on your left. As you drive down Drakes Beach Road, scan the hillsides for tule elk. They live only in California, were once thought to be extinct, and were brought back to Point Reyes in 1978. Stay in or beside the car and give them plenty of room.'},
+ {id:'overlook',name:'At the Elephant Seal Overlook',lat:37.9974,lon:-122.9822,r:85,say:'You have reached the Elephant Seal Overlook. The beach below holds the largest colony in the park. Elephant seals were hunted almost to extinction, down to perhaps a few dozen animals by the 1890s. They returned to Point Reyes in the 1970s, and the first pup was born here in 1981. Bulls can weigh more than four thousand pounds and dive deeper than almost any other mammal. Pupping and mating season runs from December through March. Look across Drakes Bay to the white cliffs, and scan the water for gray whale spouts in winter and early spring.'},
+ {id:'millerton',name:'Tomales Bay, east shore',lat:38.1090,lon:-122.8450,r:450,say:'You are now on Highway One along the east shore of Tomales Bay. The bay is about fifteen miles long, a mile wide, and lies directly over the San Andreas Fault. The far shore is on the Pacific Plate, and you are back on the North American Plate. The cold, clean water here grows some of the best oysters in the country. Millerton Point is a quick pullout if you are running early.'}
+];
+/* Sketched road geometry [lat,lon]; approximate, for the schematic map and the preview only */
+const RD={
+ A:[[38.0682,-122.8067],[38.0640,-122.8068],[38.0600,-122.8095],[38.0618,-122.8160],[38.0655,-122.8260],[38.0740,-122.8320],[38.0850,-122.8400],[38.0930,-122.8465],[38.0981,-122.8514],[38.1040,-122.8590],[38.1085,-122.8665],[38.1080,-122.8760],[38.1045,-122.8830],[38.0985,-122.8930],[38.0940,-122.9000],[38.0890,-122.9150],[38.0850,-122.9290],[38.0800,-122.9480],[38.0765,-122.9660],[38.0650,-122.9730],[38.0520,-122.9780],[38.0437,-122.9790],[38.0300,-122.9870],[38.0150,-122.9960],[38.0030,-123.0060],[37.9990,-122.9930],[37.9953,-122.9795]],
+ B:[[38.0940,-122.9000],[38.0930,-122.8930],[38.0958,-122.8874]],
+ C:[[38.0765,-122.9660],[38.0772,-122.9751]],
+ D:[[38.0437,-122.9790],[38.0360,-122.9700],[38.0280,-122.9615]],
+ E:[[38.1045,-122.8830],[38.1150,-122.8900],[38.1260,-122.8990],[38.1325,-122.8933]],
+ F:[[38.0682,-122.8067],[38.0760,-122.8120],[38.0880,-122.8230],[38.1000,-122.8360],[38.1090,-122.8450],[38.1220,-122.8580],[38.1350,-122.8720],[38.1470,-122.8831]],
+ W:[[37.9953,-122.9795],[37.9962,-122.9808],[37.9974,-122.9822]]
+};
+const GUIDE=[
+ ['Elephant seals','Most numerous December–March (pupping and mating season). Best views: Drakes Beach parking lot and the Elephant Seal Overlook. Never approach them: bulls are huge and fast.'],
+ ['Gray whales','Gray whales migrate past Point Reyes in winter and early spring. Scan the water from Chimney Rock and the headland bluffs; look for spouts.'],
+ ['Tule elk','Free-ranging herds are often seen from Drakes Beach Road and along Pierce Point Road. Stay in or beside the car; give them plenty of room.'],
+ ['Restrooms','Flush toilets at Drakes Beach visitor center; vault toilet at Chimney Rock; restrooms at Heart’s Desire. Use the town in Point Reyes Station before heading out.'],
+ ['Food & snacks','Bovine Bakery in Point Reyes Station for breakfast. Drakes Beach bookstore sells coffee and packaged snacks; the beach café is closed. Save room for Tony’s at 3.'],
+ ['Weather','The coast is often foggy and windy and 10–15°F cooler than inland, even when Point Reyes Station is sunny. Layers and a windbreaker.'],
+ ['Roads & driving','The old winter weekend shuttle is suspended: drive to every stop. Mount Vision Road and Chimney Rock Road are narrow; go slow and watch for oncoming cars and cattle.'],
+ ['Cell service','Spotty to none past Inverness. Download the area for offline use in your maps app before you leave. This tour itself needs no signal.'],
+ ['Hours & fees','National Seashore open 6 AM–midnight, free. Tomales Bay State Park (Heart’s Desire) 8 AM–sunset, $8 per car, card only.'],
+ ['Pets','No pets on Drakes Beach, the Elephant Seal Overlook trail, or Tomales Bay State Park beaches.'],
+ ['Accessibility','Drakes Beach visitor center, picnic area and restrooms are accessible. A beach wheelchair can be reserved for Drakes Beach with at least five days’ notice.'],
+ ['Why the land moves','The peninsula sits on the Pacific Plate across the San Andreas Fault; Tomales Bay traces the fault line.'],
+ ['Tides & the shipwreck','Low tide shows the boat sitting on the flats with reflections; high tide can surround it with water. Either way it’s a photo stop, not a climb.']
+];
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=m=>{m=Math.round(m);let h=Math.floor(m/60)%24,mm=String(m%60).padStart(2,'0');const ap=h>=12?'PM':'AM';h=h%12||12;return h+':'+mm+' '+ap};
+const rad=d=>d*Math.PI/180;
+function dist(a,b,c,d){const x=rad(d-b)*Math.cos(rad((a+c)/2)),y=rad(c-a);return Math.hypot(x,y)*6371000}
+function brg(a,b,c,d){const y=Math.sin(rad(d-b))*Math.cos(rad(c)),x=Math.cos(rad(a))*Math.sin(rad(c))-Math.sin(rad(a))*Math.cos(rad(c))*Math.cos(rad(d-b));return(Math.atan2(y,x)*180/Math.PI+360)%360}
+const miles=m=>{const mi=m/1609.344;return mi<0.19?Math.round(m*3.28084/10)*10+' ft':mi<10?mi.toFixed(1)+' mi':Math.round(mi)+' mi'};
+const compass=b=>['north','northeast','east','southeast','south','southwest','west','northwest'][Math.round(b/45)%8];
+
+/* ---------- state ---------- */
+const KEY='prt-v1',DEPS=[540,570,600];
+const fresh=()=>({dep:570,done:{},arr:{},heard:{},voice:true,trail:[]});
+let S=fresh(),demo=null,pos=null,head=null,lastFix=null,nowItem=null,watchId=null,started=false,atId=null;
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+if(!DEPS.includes(S.dep))S.dep=570;
+const save=()=>{if(demo)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+const PLANS={
+ 540:{hd:true,note:'includes Heart’s Desire Beach',o:{prs:[75,15],ship:[100,15],vision:[125,15],north:[160,20],drakes:[190,30],seals:[230,35]}},
+ 570:{hd:false,note:'leave at 9:00 to add Heart’s Desire Beach',o:{prs:[75,15],ship:[100,15],vision:[125,15],north:[160,20],drakes:[190,30],seals:[230,35]}},
+ 600:{hd:false,note:'tighter plan: no coffee stop in town, shorter beach stops',o:{ship:[85,15],vision:[110,15],north:[145,10],drakes:[165,20],seals:[200,30]}}
+};
+function plan(){
+ const P=PLANS[S.dep],times={},stays={};
+ for(const[id,[off,st]]of Object.entries(P.o)){times[id]=S.dep+off;stays[id]=st}
+ const leave=times.seals+stays.seals;let tony;
+ if(P.hd){times.hd=leave+30;stays.hd=20;tony=times.hd+20+35}else tony=leave+60;
+ times.tony=tony;return{times,stays,hd:P.hd,tony,note:P.note};
+}
+const planned=s=>plan().times[s.id]!=null;
+function current(){
+ if(atId){const s=STOPS.find(x=>x.id===atId);if(s&&!S.done[s.id])return s}
+ return STOPS.find(s=>!S.done[s.id]&&(planned(s)||S.arr[s.id]))||null;
+}
+
+/* ---------- map ---------- */
+const BX={l:-123.04,r:-122.78,t:38.17,b:37.975},MW=1000,MH=953;
+const px=(lat,lon)=>[(lon-BX.l)/(BX.r-BX.l)*MW,(BX.t-lat)/(BX.t-BX.b)*MH];
+const path=pts=>pts.map((p,i)=>{const[x,y]=px(p[0],p[1]);return(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}).join('');
+function drawMap(){
+ const cur=current();
+ let h=LAND.map(r=>`<path class="land" d="${path(r.map(c=>[c[1],c[0]]))}Z"/>`).join('');
+ h+=`<text class="lab" x="70" y="560">Pacific Ocean</text><text class="lab" x="420" y="840">Drakes Bay</text>`;
+ h+=Object.values(RD).map(r=>`<path class="road" d="${path(r)}"/>`).join('');
+ h+=`<path class="trail" id="trail" d=""/>`;
+ h+=STOPS.map(s=>{const[x,y]=px(s.lat,s.lon);const lab=s.n||(s.id==='prs'?'☕':'🦪');
+  return`<g class="st${S.done[s.id]?' done':''}${cur&&cur.id===s.id?' cur':''}"><circle cx="${x}" cy="${y}" r="21"/><text x="${x}" y="${y+8}">${lab}</text></g>`}).join('');
+ h+=`<g id="me" hidden><circle class="acc" r="30"/><circle class="pulse" r="14"/><circle class="pt" r="13"/></g>`;
+ $('#map').innerHTML=h;drawMe();
+}
+function drawMe(){
+ const me=$('#me');if(!me)return;
+ if(S.trail.length>1)$('#trail').setAttribute('d',path(S.trail));
+ if(!pos){me.setAttribute('hidden','');return}
+ const on=pos.lat<BX.t&&pos.lat>BX.b&&pos.lon>BX.l&&pos.lon<BX.r;
+ if(!on){me.setAttribute('hidden','');$('#mapcap').textContent=`You are ${miles(dist(pos.lat,pos.lon,STOPS[0].lat,STOPS[0].lon))} from Point Reyes Station, outside this map. Your blue dot will appear when you reach the peninsula.`;return}
+ $('#mapcap').textContent='Schematic map: your blue dot and the numbered stops are placed by true GPS coordinates, but the coastline and dotted roads are simplified sketches. Use your maps app for turn-by-turn.';
+ const[x,y]=px(pos.lat,pos.lon);me.removeAttribute('hidden');me.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+ me.querySelector('.acc').setAttribute('r',Math.max(16,Math.min(140,(pos.acc||0)/((BX.t-BX.b)*111000)*MH)));
+}
+
+/* ---------- render ---------- */
+const isApple=/iPhone|iPad|Macintosh/.test(navigator.userAgent);
+const navUrl=s=>isApple?`https://maps.apple.com/?daddr=${s.lat},${s.lon}&dirflg=d`:`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
+function nowMin(){const d=new Date();return d.getHours()*60+d.getMinutes()}
+function renderNext(){
+ const cur=current(),{times,stays}=plan(),el=$('#next');
+ if(!cur){el.innerHTML=`<div class="k">Tour complete</div><h3>That’s the whole loop.</h3><p class="sub">Every stop is checked off. Reset below to run it again.</p>`;return}
+ const here=atId===cur.id,t=times[cur.id],label=cur.n?'Stop '+cur.n:cur.id==='prs'?'Coffee stop':'Dinner';
+ let big='',sub='';
+ if(pos){
+  const d=dist(pos.lat,pos.lon,cur.lat,cur.lon),b=brg(pos.lat,pos.lon,cur.lat,cur.lon);
+  const rot=head!=null?b-head:b;
+  big=here?`<div class="big"><b>You’re here</b></div>`:
+   `<div class="big"><svg id="arrow" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32"/><path d="M32 10 L46 46 L32 38 L18 46Z" style="transform:rotate(${rot.toFixed(0)}deg)"/></svg><div><b>${miles(d)}</b><small>${compass(b)} of you, straight-line · arrow is ${head!=null?'relative to your direction of travel':'north-up until you’re moving'}</small></div></div>`;
+ }else big=`<p class="sub" style="margin-top:8px">${started?'Waiting for a GPS fix…':'Start the tour to see live distance and direction.'}</p>`;
+ if(t!=null){
+  const tt=cur.id==='tony'?'3:00 PM reservation':'planned '+fmt(t);
+  if(here&&stays[cur.id])sub=`${tt} · ${stays[cur.id]} min here · leave by ${fmt(Math.max(t,S.arr[cur.id]&&!demo?S.arr[cur.id]:t)+stays[cur.id])}`;
+  else sub=tt+(cur.drive?' · '+cur.drive:'');
+  if(started&&!demo&&S.arr[cur.id]!=null){const dl=S.arr[cur.id]-(cur.id==='tony'?900:t);if(Math.abs(dl)<180&&Math.abs(dl)>=5)sub+=` · arrived ${Math.abs(dl)} min ${dl>0?'behind':'ahead of'} plan`}
+ }else sub='Bonus stop, not in this departure plan';
+ el.innerHTML=`<div class="k">${here?'Now at':'Next'} · ${label}</div><h3>${esc(cur.name)}</h3>${big}<p class="sub">${esc(sub)}</p>
+  <div class="row"><a class="btn sm coral" href="${navUrl(cur)}">Navigate</a><button class="btn sm" type="button" data-say="${cur.id}">Hear about it</button><button class="btn sm ghost" type="button" data-done="${cur.id}">${here?'Done here':'Skip'}</button></div>`;
+}
+function renderStops(){
+ const{times,stays,tony,note}=plan(),cur=current();
+ $('#sum').textContent=`Leaving at ${fmt(S.dep)} · ${note} · arrive Tony’s about ${fmt(tony)}`;
+ $('#dep').innerHTML=DEPS.map(d=>`<button type="button" data-d="${d}" aria-pressed="${d===S.dep}">${fmt(d).replace(' AM','')}</button>`).join('');
+ $('#stops').innerHTML=STOPS.map(s=>{
+  const t=times[s.id],stay=stays[s.id]||0,isCur=cur&&cur.id===s.id;
+  return`<article class="stop${S.done[s.id]?' done':''}${isCur?' cur':''}"><div class="hd">
+   <div class="time">${s.id==='tony'?'3:00 PM':t!=null?fmt(t):'—'}<small>${stay?stay+' min':s.id==='tony'?'arrive ~'+fmt(t):t==null?'if time':''}</small></div>
+   <div><h3>${s.n?`<span class="num">${s.n}</span>`:''}${esc(s.name)}${s.opt?'<span class="tag">Bonus</span>':''}${atId===s.id?'<span class="tag here">You’re here</span>':''}</h3>
+    <p>${esc(s.desc)}</p>
+    <details><summary>Details, tips and address</summary>
+     ${s.drive?`<div class="facts"><span>Drive ${esc(s.drive)}</span><span>Walk ${esc(s.walk)}</span><span>Elevation ${esc(s.elev)}</span></div>`:''}
+     <ul>${s.tips.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+     <p class="addr">${esc(s.addr)}</p>
+     <div class="row" style="margin-top:8px"><a class="btn sm coral" href="${navUrl(s)}">Navigate</a><button class="btn sm" type="button" data-say="${s.id}">Hear about it</button><button class="btn sm ghost" type="button" data-copy="${esc(s.addr)}">Copy address</button><button class="btn sm ghost" type="button" data-done="${s.id}">${S.done[s.id]?'Mark not done':'Mark done'}</button></div>
+    </details></div></div></article>`}).join('');
+}
+function render(){renderNext();renderStops();drawMap()}
+$('#guide').innerHTML=GUIDE.map(g=>`<div class="g"><b>${esc(g[0])}</b><p>${esc(g[1])}</p></div>`).join('');
+
+/* ---------- voice ---------- */
+const TTS='speechSynthesis'in window;let voice=null;
+function pickVoice(){if(!TTS)return;const v=speechSynthesis.getVoices();voice=v.find(x=>/^en[-_]US/i.test(x.lang)&&x.localService)||v.find(x=>/^en/i.test(x.lang)&&x.localService)||v.find(x=>/^en/i.test(x.lang))||null}
+if(TTS){pickVoice();try{speechSynthesis.addEventListener('voiceschanged',pickVoice)}catch(e){}}
+function speak(text){
+ if(!TTS||!S.voice)return;
+ try{speechSynthesis.cancel();(text.match(/[^.!?]+[.!?]+/g)||[text]).forEach(p=>{const u=new SpeechSynthesisUtterance(p.trim());if(voice)u.voice=voice;u.lang='en-US';u.rate=.97;speechSynthesis.speak(u)})}catch(e){}
+}
+const hush=()=>{try{TTS&&speechSynthesis.cancel()}catch(e){}};
+function narrate(item,kind){
+ nowItem=item;$('#now').hidden=false;$('#nowk').textContent=kind||'Now playing';$('#nowt').textContent=item.name;$('#nowp').textContent=item.say;speak(item.say);
+}
+function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3200)}
+function syncVoice(){const b=$('#vtog');b.setAttribute('aria-pressed',S.voice);b.textContent=!TTS?'No voice here':S.voice?'Voice on':'Voice off'}
+
+/* ---------- position handling ---------- */
+function gps(state,txt){$('#gdot').className='dot '+state;$('#gtxt').textContent=txt}
+function onPos(lat,lon,acc,hdg,spd){
+ const prev=pos;pos={lat,lon,acc};lastFix=Date.now();
+ if(hdg!=null&&!isNaN(hdg)&&(spd==null||spd>1.5))head=hdg;
+ else if(prev&&dist(prev.lat,prev.lon,lat,lon)>25)head=brg(prev.lat,prev.lon,lat,lon);
+ const lt=S.trail[S.trail.length-1];
+ if(!lt||dist(lt[0],lt[1],lat,lon)>120){S.trail.push([+lat.toFixed(5),+lon.toFixed(5)]);if(S.trail.length>900)S.trail.splice(0,2,S.trail[0])}
+ gps(acc>150?'weak':'on',demo?'Preview drive':acc>150?`GPS weak · ±${miles(acc)}`:`GPS live · ±${Math.round(acc*3.28084)} ft`);
+ let changed=false;
+ if(acc<=200){
+  // leaving the stop we were at completes it
+  if(atId){const s=STOPS.find(x=>x.id===atId);if(dist(lat,lon,s.lat,s.lon)>s.r+260){S.done[atId]=true;atId=null;changed=true}}
+  for(const s of STOPS){
+   if(S.done[s.id]||atId===s.id)continue;
+   if(dist(lat,lon,s.lat,s.lon)<s.r){
+    if(atId){S.done[atId]=true}
+    atId=s.id;changed=true;
+    if(S.arr[s.id]==null)S.arr[s.id]=nowMin();
+    if(!S.heard[s.id]){S.heard[s.id]=1;narrate(s,'Arriving · '+(s.n?'Stop '+s.n:s.id==='prs'?'Coffee stop':'Dinner'));if(demo)demo.pause=24}
+    break;
+   }
+  }
+  for(const p of POIS){
+   if(S.heard[p.id])continue;
+   if(dist(lat,lon,p.lat,p.lon)<p.r){S.heard[p.id]=1;changed=true;narrate(p,'Along the way');if(demo)demo.pause=20;break}
+  }
+ }
+ if(changed){save();render()}else{renderNext();drawMe();if(S.trail.length%5===0)save()}
+}
+function startGeo(){
+ if(!('geolocation'in navigator)){gps('off','No GPS in this browser');toast('This browser has no location support.');return}
+ if(watchId!=null)return;
+ gps('weak','Finding GPS…');
+ watchId=navigator.geolocation.watchPosition(p=>{if(demo)return;const c=p.coords;onPos(c.latitude,c.longitude,c.accuracy||50,c.heading,c.speed)},
+  e=>{if(demo)return;if(e.code===1){gps('off','Location blocked');toast('Location permission was denied. Allow it in your browser settings, then tap Start again.');navigator.geolocation.clearWatch(watchId);watchId=null}else gps('weak',lastFix?'GPS signal lost, retrying…':'Still looking for GPS…')},
+  {enableHighAccuracy:true,maximumAge:4000,timeout:30000});
+}
+setInterval(()=>{if(started&&!demo&&lastFix&&Date.now()-lastFix>45000)gps('weak','No fix for '+Math.round((Date.now()-lastFix)/60000||1)+' min')},15000);
+let wl=null;
+async function wake(){try{if('wakeLock'in navigator&&document.visibilityState==='visible')wl=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(started&&document.visibilityState==='visible')wake()});
+
+/* ---------- preview drive ---------- */
+function simPath(){
+ const A=RD.A,rev=a=>a.slice().reverse(),out=[];
+ const add=a=>a.forEach(p=>out.push(p));
+ add(A.slice(0,15));add(RD.B);add(rev(RD.B));add(A.slice(14,19));add(RD.C);add(rev(RD.C));add(A.slice(18,22));add(RD.D);add(rev(RD.D));add(A.slice(21));add(RD.W);add(rev(RD.W));
+ if(plan().hd){add(rev(A.slice(12)));add(RD.E);add(rev(RD.E));add(rev(A.slice(0,13)))}else add(rev(A));
+ add(RD.F);
+ const dense=[];for(let i=0;i<out.length-1;i++){const a=out[i],b=out[i+1],n=Math.max(1,Math.round(dist(a[0],a[1],b[0],b[1])/190));for(let k=0;k<n;k++)dense.push([a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
+ dense.push(out[out.length-1]);return dense;
+}
+function stopDemo(){
+ if(!demo)return;clearInterval(demo.t);hush();const keep=demo.keep;demo=null;S=keep;pos=null;head=null;atId=null;nowItem=null;$('#now').hidden=true;
+ $('#demo').textContent='Preview a simulated drive';gps(started?'weak':'', started?'Finding GPS…':'GPS not started');render();
+}
+function startDemo(){
+ if(demo){stopDemo();return}
+ const keep=S;demo={keep,i:0,pause:0,p:null};S=Object.assign(fresh(),{dep:keep.dep,voice:keep.voice});atId=null;pos=null;demo.p=simPath();
+ $('#demo').textContent='Stop preview';toast('Preview: a sped-up drive of the whole loop');render();
+ $('#next').scrollIntoView({behavior:'smooth',block:'start'});
+ demo.t=setInterval(()=>{
+  if(demo.pause>0){demo.pause--;return}
+  if(demo.i>=demo.p.length){const d=demo;clearInterval(d.t);setTimeout(()=>{if(demo===d)stopDemo()},9000);return}
+  const p=demo.p[demo.i++];onPos(p[0],p[1],8,null,null);
+ },170);
+}
+
+/* ---------- events ---------- */
+$('#start').addEventListener('click',()=>{
+ if(demo)stopDemo();started=true;
+ if(TTS&&S.voice){try{const u=new SpeechSynthesisUtterance('Tour started. I will speak up as you reach each stop.');if(voice)u.voice=voice;u.lang='en-US';speechSynthesis.speak(u)}catch(e){}}
+ startGeo();wake();$('#start').textContent='Tour running';renderNext();$('#next').scrollIntoView({behavior:'smooth',block:'start'});
+});
+$('#demo').addEventListener('click',startDemo);
+$('#vtog').addEventListener('click',()=>{if(!TTS)return;S.voice=!S.voice;if(!S.voice)hush();syncVoice();save()});
+$('#replay').addEventListener('click',()=>{if(nowItem){if(!S.voice&&TTS){S.voice=true;syncVoice()}speak(nowItem.say)}});
+$('#hush').addEventListener('click',hush);
+let resetArm=0;
+$('#reset').addEventListener('click',e=>{
+ if(Date.now()-resetArm<4000){if(demo)stopDemo();const v=S.voice,d=S.dep;S=Object.assign(fresh(),{voice:v,dep:d});atId=null;save();render();e.target.textContent='Reset tour progress';toast('Progress cleared');resetArm=0}
+ else{resetArm=Date.now();e.target.textContent='Tap again to confirm reset';setTimeout(()=>{if(resetArm)e.target.textContent='Reset tour progress'},4000)}
+});
+document.addEventListener('click',async e=>{
+ const d=e.target.closest('[data-d]');if(d){S.dep=+d.dataset.d;save();render();return}
+ const s=e.target.closest('[data-say]');if(s){const it=STOPS.find(x=>x.id===s.dataset.say);if(!S.voice&&TTS){S.voice=true;syncVoice()}narrate(it,'About this stop');$('#now').scrollIntoView({behavior:'smooth',block:'nearest'});return}
+ const k=e.target.closest('[data-done]');if(k){const id=k.dataset.done;S.done[id]=!S.done[id];if(S.done[id]&&atId===id)atId=null;save();render();return}
+ const c=e.target.closest('[data-copy]');if(c){let ok=false;try{await navigator.clipboard.writeText(c.dataset.copy);ok=true}catch(x){}toast(ok?'Address copied':'Copy blocked here: press and hold the address to copy it')}
+});
+
+/* ---------- offline install ---------- */
+if(!window.isSecureContext)$('#secwarn').hidden=false;
+if('serviceWorker'in navigator&&location.protocol==='https:'){
+ navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('#offl').textContent='✓ Saved on this device. It will open with no signal. Add it to your home screen for one-tap access.'}).catch(()=>{});
+}
+syncVoice();render();
+}
+</script>
+</body>
+</html>
