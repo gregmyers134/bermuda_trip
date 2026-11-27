@@ -67,6 +67,8 @@ section{padding:20px 0}
 #map .st text{font:700 22px system-ui,sans-serif;fill:#fff;text-anchor:middle}
 #me .acc{fill:#2a7fff;opacity:.15}#me .pt{fill:#2a7fff;stroke:#fff;stroke-width:4}
 @media(prefers-reduced-motion:no-preference){#me .pulse{fill:none;stroke:#2a7fff;stroke-width:3;animation:pu 2s ease-out infinite;transform-box:fill-box;transform-origin:center}@keyframes pu{from{opacity:.8;transform:scale(1)}to{opacity:0;transform:scale(3)}}}
+.pace{border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:15px;font-weight:600;background:var(--chip);border-left:5px solid var(--ok)}
+.pace.late{border-left-color:var(--coral)}.pace .btn{margin-top:8px}
 .cap{font-size:13px;color:var(--mute);margin:8px 2px 0}
 .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden}
 .seg button{border:0;background:none;color:var(--ink);font-weight:600;padding:0 16px;min-height:44px}
@@ -160,7 +162,7 @@ footer p{margin:0 0 10px}
 <footer><div class="wrap">
  <p><b>How it works.</b> GPS comes from satellites, not the cell network, so tracking keeps going with no service. Keep this page open and the screen on; phones pause web pages that are in the background, so a stop may not announce itself until you reopen the page.</p>
  <p>Drive times and distances are estimates. Hours, fees and closures were current when the trip plan was written; check nps.gov/pore or call 415-464-5100 before you go. Distances shown to the next stop are straight-line. The saved map covers the peninsula down to street level; outside it, map tiles need a connection.</p>
- <p>Map data © OpenStreetMap contributors. Version 2.</p>
+ <p>Map data © OpenStreetMap contributors. Version 3.</p>
  <p><button class="btn ghost sm" id="reset" type="button">Reset tour progress</button></p>
 </div></footer>
 </main>
@@ -325,6 +327,54 @@ async function saveTiles(){
  }catch(e){}finally{tilesBusy=false}
 }
 
+/* ---------- reservation pacing (real clock) ---------- */
+const RES=900,STAY={prs:15,ship:15,vision:15,north:10,drakes:20,seals:30,hd:20},TONY={prs:22,ship:32,vision:47,north:52,drakes:55,seals:60,hd:37};
+const LEG={'prs>ship':15,'ship>vision':15,'vision>north':20,'north>drakes':10,'drakes>seals':15,'seals>hd':30};
+const est=(a,b,c,d)=>Math.round(dist(a,b,c,d)/1609.344*2.9+3);
+const leg=(a,b)=>LEG[a.id+'>'+b.id]||est(a.lat,a.lon,b.lat,b.lon);
+const nowF=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()+d.getSeconds()/60};
+function project(skip){
+ const now=nowF();let t=now,last=null,wait=0;
+ if(atId==='tony'||S.done.tony)return null;
+ if(atId){last=STOPS.find(x=>x.id===atId);const el=S.arr[atId]!=null?Math.max(0,now-S.arr[atId]):0;wait=Math.max(0,(STAY[atId]||0)-el);t+=wait}
+ let far=-1;STOPS.forEach((s,i)=>{if(S.arr[s.id]!=null||S.done[s.id]||s.id===atId)far=i});
+ const rem=STOPS.filter((s,i)=>i>far&&s.id!=='tony'&&!(skip&&skip[s.id])&&planned(s));
+ for(const s of rem){if(last)t+=leg(last,s);else if(pos)t+=est(pos.lat,pos.lon,s.lat,s.lon);else return null;t+=STAY[s.id]||0;last=s}
+ if(last)t+=TONY[last.id];
+ else if(pos){const T=STOPS.find(x=>x.id==='tony');let near=null,nd=1e9;for(const s of STOPS){if(s.id==='tony')continue;const d=dist(pos.lat,pos.lon,s.lat,s.lon);if(d<nd){nd=d;near=s}}
+  t+=nd<4000?Math.max(TONY[near.id],est(pos.lat,pos.lon,T.lat,T.lon)):est(pos.lat,pos.lon,T.lat,T.lon)}
+ else return null;
+ return{eta:t,now,wait,rem};
+}
+function advise(){
+ const skip={},names=[];
+ for(const id of['hd','vision','north','prs','ship','drakes','seals']){
+  const p=project(skip);if(!p||p.eta<=RES)break;
+  const s=STOPS.find(x=>x.id===id);if(!p.rem.includes(s))continue;
+  skip[id]=1;names.push(s);
+ }
+ const p=project(skip);return{names,ok:p&&p.eta<=RES,eta:p&&p.eta};
+}
+function paceHtml(){
+ if(demo)return'';const p=project();if(!p||p.now>RES+90||p.now<300)return p?'':`<div class="pace">Tony’s Seafood, 3:00 PM. Leave the Chimney Rock seal overlook by 1:55 PM at the latest. Start the tour and this box tracks your real pace.</div>`;
+ const slack=RES-p.eta;
+ if(slack>=0){let h=`On pace for Tony’s at 3:00: arriving about ${fmt(p.eta)}, ${Math.floor(slack)} min to spare.`;
+  if(atId&&TONY[atId])h+=` Leave here by ${fmt(p.now+p.wait+slack)}.`;return`<div class="pace">${h}</div>`}
+ const a=advise();let h=`At this pace you reach Tony’s about ${fmt(p.eta)}, ${Math.ceil(-slack)} min late for 3:00. `;
+ if(a.names.length&&a.ok)h+=`To make it, skip ${a.names.map(s=>esc(s.name)).join(' and ')} (then about ${fmt(a.eta)}).<br><button class="btn sm coral" type="button" data-skipset="${a.names.map(s=>s.id).join(',')}">Skip ${a.names.length>1?'those stops':'that stop'}</button>`;
+ else if(atId&&TONY[atId])h+=`Head to Tony’s now: it is about ${TONY[atId]} min from here.`;
+ else h+=`Go straight to Tony’s and call (415) 663-1107 if you will be late.`;
+ return`<div class="pace late">${h}</div>`;
+}
+function paceTick(){
+ if(!started||demo)return;renderNext();
+ if(!atId||atId==='tony'||!TONY[atId])return;
+ const now=nowF(),p=project();
+ if(now>=RES-TONY[atId]-5&&!S.heard['go_'+atId]){S.heard['go_'+atId]=1;save();narrate({id:'go',name:'Time to leave for Tony’s',say:`Time to head to Tony’s Seafood. It is about ${TONY[atId]} minutes from here, and your table is at three o’clock.`},'Reservation');return}
+ if(p&&p.wait<=0&&p.eta>RES-5&&!S.heard['mv_'+atId]){S.heard['mv_'+atId]=1;save();const a=advise();narrate({id:'mv',name:'Time to move on',say:`Time to move on to stay on schedule for Tony’s at three.`+(a.names.length&&a.ok?` To make it, skip ${a.names.map(s=>s.name).join(' and ')}.`:'')},'Reservation')}
+}
+setInterval(paceTick,30000);
+
 /* ---------- render ---------- */
 const isApple=/iPhone|iPad|Macintosh/.test(navigator.userAgent);
 const navUrl=s=>isApple?`https://maps.apple.com/?daddr=${s.lat},${s.lon}&dirflg=d`:`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
@@ -342,16 +392,15 @@ function renderNext(){
  }else big=`<p class="sub" style="margin-top:8px">${started?'Waiting for a GPS fix…':'Start the tour to see live distance and direction.'}</p>`;
  if(t!=null){
   const tt=cur.id==='tony'?'3:00 PM reservation':'planned '+fmt(t);
-  if(here&&stays[cur.id])sub=`${tt} · ${stays[cur.id]} min here · leave by ${fmt(Math.max(t,S.arr[cur.id]&&!demo?S.arr[cur.id]:t)+stays[cur.id])}`;
+  if(here&&stays[cur.id])sub=`${tt} · about ${STAY[cur.id]||stays[cur.id]} min here`;
   else sub=tt+(cur.drive?' · '+cur.drive:'');
-  if(started&&!demo&&S.arr[cur.id]!=null){const dl=S.arr[cur.id]-(cur.id==='tony'?900:t);if(Math.abs(dl)<180&&Math.abs(dl)>=5)sub+=` · arrived ${Math.abs(dl)} min ${dl>0?'behind':'ahead of'} plan`}
  }else sub='Bonus stop, not in this departure plan';
- el.innerHTML=`<div class="k">${here?'Now at':'Next'} · ${label}</div><h3>${esc(cur.name)}</h3>${big}<p class="sub">${esc(sub)}</p>
+ el.innerHTML=`<div class="k">${here?'Now at':'Next'} · ${label}</div><h3>${esc(cur.name)}</h3>${big}<p class="sub">${esc(sub)}</p>${paceHtml()}
   <div class="row"><a class="btn sm coral" href="${navUrl(cur)}">Navigate</a><button class="btn sm" type="button" data-say="${cur.id}">Hear about it</button><button class="btn sm ghost" type="button" data-done="${cur.id}">${here?'Done here':'Skip'}</button></div>`;
 }
 function renderStops(){
  const{times,stays,tony,note}=plan(),cur=current();
- $('#sum').textContent=`Leaving at ${fmt(S.dep)} · ${note} · arrive Tony’s about ${fmt(tony)}`;
+ $('#sum').textContent=`Original plan for a ${fmt(S.dep)} departure (${note}). The box at the top tracks the real clock against your 3:00 PM table.`;
  $('#dep').innerHTML=DEPS.map(d=>`<button type="button" data-d="${d}" aria-pressed="${d===S.dep}">${fmt(d).replace(' AM','')}</button>`).join('');
  $('#stops').innerHTML=STOPS.map(s=>{
   const t=times[s.id],stay=stays[s.id]||0,isCur=cur&&cur.id===s.id;
@@ -508,6 +557,7 @@ $('#reset').addEventListener('click',e=>{
 document.addEventListener('click',async e=>{
  const d=e.target.closest('[data-d]');if(d){S.dep=+d.dataset.d;save();render();return}
  const s=e.target.closest('[data-say]');if(s){const it=STOPS.find(x=>x.id===s.dataset.say);if(!S.voice&&TTS){S.voice=true;syncVoice()}narrate(it,'About this stop');$('#now').scrollIntoView({behavior:'smooth',block:'nearest'});return}
+ const ks=e.target.closest('[data-skipset]');if(ks){ks.dataset.skipset.split(',').forEach(id=>{S.done[id]=true});save();render();toast('Skipped. Schedule updated.');return}
  const k=e.target.closest('[data-done]');if(k){const id=k.dataset.done;S.done[id]=!S.done[id];if(S.done[id]&&atId===id)atId=null;save();render();return}
  const c=e.target.closest('[data-copy]');if(c){let ok=false;try{await navigator.clipboard.writeText(c.dataset.copy);ok=true}catch(x){}toast(ok?'Address copied':'Copy blocked here: press and hold the address to copy it')}
 });
