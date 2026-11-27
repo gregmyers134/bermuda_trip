@@ -151,7 +151,7 @@ footer p{margin:0 0 10px}
  <details class="el"><summary>Better voice: ElevenLabs (set up while you have signal)</summary>
   <p class="cap" style="margin-top:0">Paste your ElevenLabs API key and this phone records all the narration once and keeps it for offline playback. The key is used only from this phone, straight to ElevenLabs, and is not saved.</p>
   <input id="elkey" type="password" placeholder="ElevenLabs API key" autocomplete="off" aria-label="ElevenLabs API key">
-  <select id="elvoice" aria-label="Voice"><option value="JBFqnCBsd6RMkjVDRZzb">George (default)</option><option value="21m00Tcm4TlvDq8ikWAM">Rachel (default)</option></select>
+  <select id="elvoice" aria-label="Voice"><option value="pFZP5JQG7iQjIQuC4Bku">Lily · British woman, warm</option><option value="Xb7hH8MSUJpSbSDYk0k2">Alice · British woman, clear</option><option value="JBFqnCBsd6RMkjVDRZzb">George · British man</option></select>
   <div class="row"><button class="btn sm ghost" id="elvoices" type="button">Load my voices</button><button class="btn sm coral" id="elgen" type="button">Record narration</button><button class="btn sm ghost" id="elclear" type="button">Remove recordings</button></div>
   <p class="cap" id="elmsg" aria-live="polite"></p>
  </details>
@@ -161,7 +161,7 @@ footer p{margin:0 0 10px}
 <footer><div class="wrap">
  <p><b>How it works.</b> GPS comes from satellites, not the cell network, so tracking keeps going with no service. Keep this page open and the screen on; phones pause web pages that are in the background, so a stop may not announce itself until you reopen the page.</p>
  <p>Drive times and distances are estimates. Hours, fees and closures were current when the trip plan was written; check nps.gov/pore or call 415-464-5100 before you go. Distances shown to the next stop are straight-line. The saved map covers the peninsula down to street level; outside it, map tiles need a connection.</p>
- <p>Map data © OpenStreetMap contributors. Version 5.</p>
+ <p>Map data © OpenStreetMap contributors. Version 6.</p>
  <p><button class="btn ghost sm" id="reset" type="button">Reset tour progress</button></p>
 </div></footer>
 </main>
@@ -447,7 +447,10 @@ async function elVoices(){
  const key=$('#elkey').value.trim();if(!key){$('#elmsg').textContent='Paste your API key first.';return}
  $('#elmsg').textContent='Loading voices…';
  try{const r=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':key}});if(!r.ok){$('#elmsg').textContent=await elErr(r)+' You can still record with a default voice.';return}
-  const j=await r.json();$('#elvoice').innerHTML=j.voices.map(v=>`<option value="${esc(v.voice_id)}">${esc(v.name)}</option>`).join('');$('#elmsg').textContent=`${j.voices.length} voices loaded. Pick one, then Record narration.`}
+  const j=await r.json(),L=v=>v.labels||{},fem=v=>/female|woman/i.test(L(v).gender||''),rank=v=>fem(v)&&/irish/i.test(L(v).accent||'')?0:fem(v)&&/brit|english|scot|welsh/i.test(L(v).accent||'')?1:fem(v)?2:3;
+  const vs=j.voices.slice().sort((a,b)=>rank(a)-rank(b));
+  $('#elvoice').innerHTML=vs.map(v=>`<option value="${esc(v.voice_id)}">${esc(v.name)}${L(v).accent||L(v).gender?' · '+esc([L(v).accent,L(v).gender].filter(Boolean).join(' ')):''}</option>`).join('');
+  const top=vs[0]?rank(vs[0]):3;$('#elmsg').textContent=`${vs.length} voices loaded, Irish and British women listed first. `+(top===0?'An Irish woman\u2019s voice is selected.':top===1?'No Irish woman\u2019s voice in your account, so a British one is selected.':'No Irish or British woman\u2019s voice found in your account; pick any.')+' Tap Record narration.'}
  catch(e){$('#elmsg').textContent='Could not reach ElevenLabs. Check your signal.'}
 }
 async function elGen(){
@@ -456,7 +459,7 @@ async function elGen(){
  try{const c=await caches.open('prt-audio');
   for(const it of all){$('#elmsg').textContent=`Recording ${n+1} of ${all.length}: ${it.name}…`;
    const r=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(vid)}?output_format=mp3_44100_128`,{method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({text:it.say,model_id:'eleven_multilingual_v2'})});
-   if(!r.ok){$('#elmsg').textContent=await elErr(r)+` (${n} of ${all.length} saved; the rest will use the phone voice.)`;return}
+   if(!r.ok){$('#elmsg').textContent=await elErr(r)+` (${n} of ${all.length} saved.) If the voice was not found, tap Load my voices and pick one from your account.`;return}
    await c.put('./audio/'+it.id+'.mp3',new Response(await r.blob(),{headers:{'Content-Type':'audio/mpeg'}}));n++}
   $('#elkey').value='';await elCount();toast('Narration recorded. Tap Hear about it to check.');
  }catch(e){$('#elmsg').textContent=`Stopped after ${n} of ${all.length}: lost connection. Tap Record again with signal.`}
